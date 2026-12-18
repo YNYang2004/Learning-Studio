@@ -1,0 +1,10 @@
+Flask
+requests
+Pillow
+numpy
+opencv-python
+matplotlib
+networkx
+schemdraw
+playwright
+PyMuPDF

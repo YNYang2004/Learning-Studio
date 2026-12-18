@@ -1,0 +1,5 @@
+#!/bin/sh
+if command -v py >/dev/null 2>&1; then
+    exec py -3 -X utf8 tools/check_privacy.py
+fi
+exec python -X utf8 tools/check_privacy.py

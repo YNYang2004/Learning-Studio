@@ -1,0 +1,11 @@
+node_modules/
+.history/
+__pycache__/
+courses/
+.learning-history/
+.learning-tasks/
+exports/
+.venv/
+.env
+.env.*
+reading.json

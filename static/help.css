@@ -1,0 +1,10 @@
+.tip{display:inline-flex;vertical-align:middle;align-items:center;justify-content:center;width:15px;height:15px;margin-left:5px;border:1px solid currentColor;border-radius:50%;font: bold 11px Arial;opacity:.78;cursor:help}
+.tip:before{content:"?"}
+.tip:hover,.tip:focus-visible,.tip[aria-expanded=true]{opacity:1;outline:2px solid currentColor;outline-offset:1px}
+#tipCard{position:fixed;z-index:20;background:white;color:#29424a;padding:14px 17px;border:1px solid #cadeda;box-shadow:0 6px 22px #1232;border-radius:11px;width:min(295px,94vw);font-size:14px;line-height:1.7;max-height:75vh;overflow:auto;white-space:normal}
+#tipCard b{display:block;color:#00695e;margin-bottom:5px}
+.draft-actions{gap:3px}
+.draft-actions button{padding:5px 3px;font-size:12px;flex:1 0 auto}
+.draft-actions .tip{margin-left:3px;width:14px;height:14px}
+section .edit{right:-51px;white-space:nowrap}
+@media print{#tipCard,.tip{display:none!important}}

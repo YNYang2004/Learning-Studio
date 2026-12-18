@@ -1,0 +1,17 @@
+#draft{white-space:pre-wrap;overflow-wrap:anywhere;min-height:110px;max-height:40vh;overflow:auto;padding:9px;background:white;border:1px solid #cbdad8;border-radius:8px}
+#draft:empty:before{content:attr(data-hint);color:#758988;pointer-events:none}
+.thread{padding:0 0 0 6px;border-left:2px solid #afd6d0;margin:0 0 12px 4px;background:transparent}
+.thread .thread .thread{margin-left:0;padding-left:0;border:0}
+.thread summary{font-size:13px;color:#07695e}
+.thread .entry{padding:7px 8px}
+.attachment{display:inline-flex;vertical-align:middle;align-items:center;gap:5px;padding:1px 7px;border:1px solid #c1d9d6;border-radius:9px;background:#f2faf9;cursor:zoom-in;color:#235553;font:14px/1.7 sans-serif}
+.attachment img{width:21px;height:21px;object-fit:cover;border-radius:5px}
+#imagePreview{position:fixed;z-index:50;pointer-events:none;width:min(360px,90vw);padding:9px;border:1px solid #cadad8;border-radius:12px;background:white;box-shadow:0 5px 20px #102a3840;font:12px/1.6 monospace;overflow-wrap:anywhere}
+#imagePreview img{max-height:32vh;margin-bottom:6px}
+#reply.formatted,.record-body.formatted{white-space:normal;overflow-x:auto;font-size:15px}
+.formatted :is(p,ul,ol,h1,h2,h3){margin:6px 0}
+.formatted :is(h1,h2,h3){font-size:17px}
+.formatted :is(ul,ol){padding-left:20px}
+.formatted pre,.formatted table{display:block;overflow:auto;background:#eef5f5;padding:6px}
+.formatted td,.formatted th{border-bottom:1px solid #cadad8;padding:4px}
+@media print{#imagePreview{display:none}}

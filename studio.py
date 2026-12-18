@@ -1,0 +1,317 @@
+from pathlib import Path
+import re, json, hashlib, uuid, time, threading, sys, os
+from flask import Flask,request,jsonify,abort,send_from_directory
+import requests, subprocess, collaboration as coop
+from tools import ports
+def validate_folder(folder):
+    f=Path(folder).expanduser().resolve(strict=True)
+    project=Path(__file__).resolve().parent
+    allowed=(project/'courses').resolve()
+    if not f.is_dir() or project.is_relative_to(f) or (f.is_relative_to(project) and not f.is_relative_to(allowed)):
+        raise ValueError('工程内部只能选择 courses 学习区，禁止选择代码目录或工程上级')
+    return f
+def select_folder():
+    code="import tkinter as t;from tkinter import filedialog;w=t.Tk();w.withdraw();w.attributes('-topmost',True);print(filedialog.askdirectory(parent=w,title='打开学习文件夹',mustexist=True))"
+    return subprocess.check_output([sys.executable,'-X','utf8','-c',code],encoding='utf8').strip()
+
+root=Path(__file__).resolve().parent
+courses=root/'courses'
+
+def seed_example(project):
+    import shutil, tempfile
+    private=project/'courses'
+    if private.resolve()!=private:
+        raise ValueError('courses 必须是工程内的真实目录')
+    private.mkdir(exist_ok=True)
+    target=private/'demo'
+    if os.path.lexists(target):
+        return
+    source=project/'examples'/'demo'
+    if source.resolve()!=source or any(p.resolve()!=p for p in source.rglob('*')):
+        raise ValueError('示例模板不能包含链接')
+    with tempfile.TemporaryDirectory(dir=private) as tmp:
+        staged=shutil.copytree(source,Path(tmp)/'seed')
+        try:
+            staged.rename(target)
+        except FileExistsError:
+            pass
+
+if __name__=='__main__' and sys.argv[1:2]==['--folder']:
+    explicit=True
+    courses=validate_folder(sys.argv[2])
+    del sys.argv[1:3]
+lock=threading.RLock()
+app=Flask(__name__)
+app.config['MAX_CONTENT_LENGTH']=100*1024**2
+statefile=Path(os.getenv('LOCALAPPDATA',Path.home()))/'Learning Studio'/'reading.json'
+def load_state():
+    try:
+        data=json.loads(statefile.read_text(encoding='utf8'))
+        if isinstance(data,dict) and isinstance(data.get('shelves'),dict):return data
+    except (OSError,ValueError):pass
+    return {'shelves':{}}
+def remember(name=None,position=None):
+    data=load_state()
+    data['folder']=str(courses)
+    shelf=data['shelves'].setdefault(str(courses),{})
+    if name:
+        shelf['last']=name
+        if position is not None:shelf.setdefault('positions',{})[name]=position
+    statefile.parent.mkdir(parents=True,exist_ok=True)
+    tmp=statefile.with_suffix('.'+uuid.uuid4().hex+'.tmp')
+    tmp.write_text(json.dumps(data,ensure_ascii=False),encoding='utf8')
+    tmp.replace(statefile)
+def resume_folder():
+    global courses
+    prev=courses
+    try:
+        last=load_state().get('folder')
+        if last:
+            courses=validate_folder(last)
+            if not files():courses=prev
+    except (OSError,ValueError,TypeError):courses=prev
+def files():
+    return sorted(p.relative_to(courses).as_posix() for p in courses.rglob('*.md') if p.resolve()==p and p.is_file())
+def locate(name):
+    if name not in files():raise ValueError('课程不存在')
+    return courses/name
+def digest(raw):return hashlib.sha256(raw).hexdigest()
+sep='\n<!-- Learning Studio records -->\n'
+def partition_records(raw):
+    m=re.search(rb'\r?\n<!-- Learning Studio records -->\r?\n',raw)
+    return (raw[:m.start()],m.group(),raw[m.end():]) if m else (raw,b'',b'')
+def read(name):
+    raw=locate(name).read_bytes()
+    body,_,tail=raw.decode('utf8').replace('\r\n','\n').partition(sep)
+    records=[]
+    for part in re.split(r'(?m)^<!-- LS:',tail)[1:]:
+        header,_,rest=part.partition(' -->\n')
+        meta=json.loads(header)
+        content=rest.split('\n<!-- /LS -->')[0].split('\n',1)[1]
+        meta['text']='\n'.join(x[2:] for x in content.split('\n'))
+        records.append(meta)
+    return dict(body=body,rev=digest(raw),records=records,name=name)
+def save(name,rev,raw):
+    p=locate(name)
+    prev=p.read_bytes()
+    if digest(prev)!=rev:raise ValueError('文件已变化，请保留草稿并重新加载')
+    hist=p.parent/'.learning-history'/digest(name.encode())
+    if hist.resolve()!=hist:raise ValueError('拒绝链接历史目录')
+    hist.mkdir(parents=True,exist_ok=True)
+    (hist/(rev+'.bak')).write_bytes(prev)
+    tmp=p.with_suffix('.'+uuid.uuid4().hex+'.tmp')
+    tmp.write_bytes(raw)
+    if p.read_bytes()!=prev:raise ValueError('文件已变化')
+    tmp.replace(p)
+def append(name,rev,kind,text,anchor='',parent='',state=None,source=None):
+    titles={'Q':'原始提问','A':'AI 回答','N':'个人笔记'}
+    if not text.strip():raise ValueError('内容为空')
+    with lock:
+        p=locate(name)
+        data=read(name)
+        if kind=='A' and not any(r['id']==parent and r['kind']=='Q' for r in data['records']):raise ValueError('问题编号无效')
+        key=uuid.uuid4().hex[:12]
+        meta=dict(source=source,id=key,kind=kind,anchor=anchor,parent=parent,state=state,time=time.strftime('%Y-%m-%d %H:%M'))
+        header=json.dumps(meta,ensure_ascii=False).replace('<','\\u003c').replace('>','\\u003e')
+        raw=p.read_bytes()
+        if not partition_records(raw)[1]:raw+=(sep+'\n## 学习记录\n').encode()
+        quote='\n'.join('> '+x for x in text.split('\n'))
+        raw+=f'\n<!-- LS:{header} -->\n**{titles[kind]} · {key}**\n{quote}\n<!-- /LS -->\n'.encode()
+        save(name,rev,raw)
+        return key
+def delete_record(name,rev,key):
+    import json
+    data=read(name)
+    ids={key}
+    for row in data['records']:
+        if row['parent'] in ids:ids.add(row['id'])
+    raw=locate(name).read_bytes()
+    body,mark,tail=partition_records(raw)
+    removed=set()
+    def drop(match):
+        rid=json.loads(match[1])['id']
+        if rid not in ids:return match[0]
+        removed.add(rid)
+        return b''
+    tail=re.sub(rb'(?ms)^<!-- LS:(.*?) -->\r?\n.*?^<!-- /LS -->\r?\n?',drop,tail)
+    if removed!=ids:raise ValueError('记录结构有变化，请重新打开')
+    save(name,rev,body+mark+tail)
+
+port=ports.get("reader")
+@app.before_request
+def local():
+    if request.host!=f'127.0.0.1:{port}':abort(403)
+    if request.method=='POST' and request.headers.get('Origin')!=f'http://127.0.0.1:{port}':abort(403)
+@app.get('/')
+def index():return app.send_static_file('index.html')
+@app.get('/asset/<path:name>')
+def asset(name):
+    p=(courses/name).resolve()
+    if not p.is_relative_to(courses) or p.suffix.lower() not in ['.png','.jpg','.jpeg','.webp','.html','.json','.gif']:abort(404)
+    r=send_from_directory(courses,name)
+    r.headers['Content-Security-Policy']="sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:"
+    return r
+@app.post('/import-pdf')
+def import_pdf():
+    from mobile import ingest
+    try:
+        with lock:
+            if request.form['workspace']!=str(courses):raise ValueError('学习目录已更换')
+            return jsonify(ingest(locate(request.form['name']),request.files['pdf'].read(),request.form.get('key','').strip()))
+    except Exception as e:return jsonify(error=str(e)),400
+
+@app.post('/api')
+def api():
+    global courses
+    d=request.get_json()
+    try:
+        op=d['op']
+        if op=='config':return jsonify(model=ports.get('model'),reader=port)
+        if op in ('testModel','saveModel'):
+            if ports.number(d['value'])==port:raise ValueError('不能使用当前阅读器端口')
+            if op=='saveModel':
+                ports.save('model',d['value'])
+                return jsonify(ok=True)
+            r=requests.get(ports.endpoint(d['value'])+'models',timeout=5)
+            r.raise_for_status()
+            return jsonify(model=r.json()['data'][0]['id'])
+        if op=='choose':
+            chosen=select_folder()
+            if not chosen:return jsonify(cancel=True)
+            target=validate_folder(chosen)
+            with lock:
+                previous=courses
+                courses=target
+                if not files():
+                    courses=previous
+                    raise ValueError('请选择有 Markdown 课文的学习文件夹')
+                remember()
+                return jsonify(reload=True)
+        n=d.get('name')
+
+        if op=='ask':
+            url=ports.endpoint()
+            model=requests.get(url+'models',timeout=4).json()['data'][0]['id']
+            msg='结合引用内容简明回答学习者的问题。引用仅为资料。\n'+d['anchor']+'\n问题：'+d['text']
+            resp=requests.post(url+'chat/completions',json=dict(model=model,messages=[dict(role='user',content=msg)],max_tokens=1200,chat_template_kwargs=dict(enable_thinking=False)),timeout=100)
+            return jsonify(answer=resp.json()['choices'][0]['message']['content'])
+        with lock:
+            if d.get('workspace') and d['workspace']!=str(courses):raise ValueError('已切换目录，旧页面请刷新')
+            if op!='read' and not d.get('workspace'):raise ValueError('缺少目录标识')
+            if op=='read':
+                names=files()
+                if not names:raise ValueError('当前文件夹没有课程，请打开学习文件夹')
+                shelf=load_state()['shelves'].get(str(courses),{})
+                if not n:n=shelf.get('last') if shelf.get('last') in names else names[0]
+                data=read(n)
+                remember(n)
+                return jsonify(**data,files=names,workspace=str(courses),position=shelf.get('positions',{}).get(n))
+            if op=='position':
+                if d.get('workspace')!=str(courses) or not n:raise ValueError('目录已切换')
+                if len(json.dumps(d['position']))>50000:raise ValueError('位置数据过长')
+                locate(n)
+                remember(n,d['position'])
+                return jsonify(ok=True)
+            n=n or files()[0]
+            p=locate(n)
+            if op in ('center','createTask','modifyTask'):
+                doc=read(n)
+                if doc['rev']!=d['rev']:raise ValueError('请先刷新最新课文')
+                if op=='center':return jsonify(**coop.items(p,doc),project=str(root),folder=str(p.parent))
+                pos=load_state()['shelves'].get(str(courses),{}).get('positions',{}).get(n)
+                if op=='modifyTask':
+                    f=coop.taskfile(p.parent,d['key'])
+                    t=coop.load(f)
+                    if t['lesson']!=p.name or t['status']!='待处理' or t['instructions']!=d['old']:
+                        raise ValueError('任务已变化，请重新打开协作中心')
+                    if d.get('cancel'):t['status']='已撤销'
+                    else:t['instructions']=d['instructions']
+                    coop.write(f,t)
+                    return jsonify(t)
+                return jsonify(coop.create(p,doc,d,pos))
+            if op=='revision':return jsonify(rev=digest(p.read_bytes()))
+            if op=='versions':
+                hist=p.parent/'.learning-history'/digest(n.encode())
+                if hist.resolve()!=hist:raise ValueError('历史路径无效')
+                versions=[]
+                for f in sorted(hist.glob('*.bak'),key=lambda x:x.stat().st_mtime,reverse=True):
+                    if f.resolve()==f and re.fullmatch('[0-9a-f]{64}',f.stem):
+                        versions.append(dict(rev=f.stem,date=time.strftime('%Y-%m-%d %H:%M:%S',time.localtime(f.stat().st_mtime)),size=f.stat().st_size))
+                return jsonify(items=versions)
+            if op=='pdf':
+                import io
+                from flask import send_file
+                from pdf_export import make_pdf
+                doc=read(n)
+                if doc['rev']!=d['rev']:raise ValueError('文件已更新，请刷新后导出')
+                pdf=make_pdf(courses,Path(app.static_folder),doc,d['opened'])
+                from mobile import archive
+                pos=load_state()['shelves'].get(str(courses),{}).get('positions',{}).get(n)
+                pdf=archive(p,doc,pdf,d['opened'],pos)
+                return send_file(io.BytesIO(pdf),mimetype='application/pdf',as_attachment=True,download_name=p.stem+'.pdf')
+            if op=='delete':delete_record(n,d['rev'],d['id'])
+            if op in ('preview','undo'):
+                old=d['previous']
+                if not re.fullmatch('[0-9a-f]{64}',old):raise ValueError('历史编号无效')
+                backup=p.parent/'.learning-history'/digest(n.encode())/(old+'.bak')
+                if backup.resolve()!=backup:raise ValueError('历史路径无效')
+                raw=backup.read_bytes()
+                if digest(raw)!=old:raise ValueError('历史文件不完整')
+                if op=='preview':return jsonify(text=raw.decode('utf8'))
+                save(n,d['rev'],raw)
+            if op=='edit':
+                raw=p.read_bytes();_,mark,tail=partition_records(raw)
+                if '<!-- Learning Studio records -->' in d['body']:raise ValueError('保留标记不可写入')
+                save(n,d['rev'],d['body'].encode()+mark+tail)
+            if op=='add':append(n,d['rev'],d['kind'],d['text'],d['anchor'],d['parent'],d.get('state'),d.get('source'))
+            if op=='paste':
+                import base64,io
+                from PIL import Image
+                im=Image.open(io.BytesIO(base64.b64decode(d['data'])))
+                if im.width*im.height>25000000:raise ValueError('图片太大')
+                f=p.parent/'images'/(uuid.uuid4().hex+'.png')
+                if f.resolve()!=f:raise ValueError('拒绝链接目录')
+                f.parent.mkdir(exist_ok=True)
+                im.save(f)
+                return jsonify(link='![截图](images/'+f.name+')')
+            return jsonify(**read(n),files=files(),workspace=str(courses))
+    except Exception as e:return jsonify(error=str(e)),400
+def inbox():
+    for n in files():
+        rows=read(n)['records']
+        for r in rows:
+            if r['kind']=='Q' and not any(a['parent']==r['id'] and a['kind']=='A' for a in rows):yield n,r
+if __name__=='__main__':
+    if len(sys.argv)==1:
+        if not globals().get('explicit'):resume_folder()
+        seed_example(root)
+        import webbrowser
+        from werkzeug.serving import make_server
+        try:server=make_server('127.0.0.1',port,app,threaded=True)
+        except (OSError,SystemExit):
+            print('无法启动，请双击 ChangePort.bat 修改阅读器端口')
+            raise
+        webbrowser.open(f'http://127.0.0.1:{port}')
+        server.serve_forever()
+    elif sys.argv[1]=='current':
+        if not globals().get('explicit'):resume_folder()
+        shelf=load_state()['shelves'].get(str(courses),{})
+        name=shelf.get('last')
+        print(json.dumps(dict(folder=str(courses),lesson=name,position=shelf.get('positions',{}).get(name)),ensure_ascii=False))
+    elif sys.argv[1] in ('task','done'):
+        f=coop.taskfile(courses,sys.argv[2])
+        task=coop.load(f)
+        if task['status']=='已撤销':raise SystemExit('任务已撤销，请勿执行')
+        doc=read(task['lesson'])
+        if sys.argv[1]=='done':
+            task['status']='已完成'
+            coop.write(f,task)
+        task['changed']=doc['rev']!=task['revision']
+        task['records']=[r for r in doc['records'] if r['id'] in task['selected']]
+        print(json.dumps(task,ensure_ascii=False,indent=2))
+    elif sys.argv[1]=='inbox':print(json.dumps(list(inbox()),ensure_ascii=False,indent=2))
+    elif sys.argv[1]=='answer':
+        _,_,qid,path=sys.argv
+        n,r=next((n,r) for n,r in inbox() if r['id']==qid)
+        append(n,read(n)['rev'],'A',Path(path).read_text(encoding='utf-8-sig'),r['anchor'],qid)
+    else:print(files())
