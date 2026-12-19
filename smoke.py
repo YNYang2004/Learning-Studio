@@ -46,7 +46,12 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
  page.keyboard.press('Escape')
  assert page.locator('#draft').is_hidden()
  page.locator('#newThought').click()
+ page.locator('#book img').first.click()
+ page.locator('#pinFigure').wait_for()
+ page.locator('#pinFigure button').last.click()
  page.locator('#draft').fill('临时草稿')
+ page.reload()
+ page.wait_for_function("doc && !restoring && draft.value==='临时草稿'")
  page.locator('#newThought').click()
  assert page.locator('#draft').is_hidden()
  page.locator('#newThought').click()
@@ -61,6 +66,14 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
  page.wait_for_function('document.querySelector(\x22#quote\x22).textContent.includes(\x22实验快照\x22)')
  page.locator('#draft').fill(q);page.get_by_text('保存提问').click()
  page.locator('.entry').wait_for()
+ page.get_by_text('学习中心 · 搜索').click()
+ page.locator('#library select').select_option(index=1)
+ page.locator('#library input').fill(q[:4])
+ page.locator('#library>div button').first.wait_for()
+ page.locator('#library>div button').last.click()
+ page.locator('#library select').select_option(index=3)
+ page.get_by_text('重新学习',exact=True).click()
+ page.keyboard.press('Escape')
  assert page.locator('.record-body').first.text_content()==q
  assert page.locator('.record-title').first.text_content()=='我的问题'
  assert page.locator('.record-origin').first.text_content()=='实验快照'

@@ -15,3 +15,17 @@
 .formatted pre,.formatted table{display:block;overflow:auto;background:#eef5f5;padding:6px}
 .formatted td,.formatted th{border-bottom:1px solid #cadad8;padding:4px}
 @media print{#imagePreview{display:none}}
+#draft+small{color:#406864;display:block}
+#book img{cursor:zoom-in}
+#pinFigure{position:fixed;right:1rem;bottom:1rem;width:min(42vw,640px);min-width:min(350px,95vw);height:min(46vh,460px);resize:both;overflow:hidden;background:white;border:1px solid #b9d4cf;box-shadow:0 8px 30px #1234;border-radius:12px;z-index:7;max-width:95vw;max-height:90vh}
+#pinFigure.left{left:1rem;right:auto}
+#pinFigure>div{display:flex;align-items:center;gap:4px;padding:6px;background:#eef7f4}
+#pinFigure b{flex:1;padding-left:8px}
+#pinFigure section{height:calc(100% - 52px);overflow:auto;padding:0;margin:0}
+#pinFigure img{display:block;max-width:none;margin:auto}
+@media print{#pinFigure,#library{display:none!important}}
+#library{width:min(720px,90vw);border:1px solid #bdd6cf;border-radius:14px;padding:24px;color:inherit}
+#library input{width:70%;padding:9px;font:inherit;border:1px solid #adcac3;border-radius:7px;margin-right:8px}
+#library>div{max-height:55vh;overflow:auto}
+#library>div>div{display:flex;align-items:center;border-top:1px solid #e1ece9;padding:7px 0}
+#library>div button:first-child{flex:1;text-align:left;border:0;overflow-wrap:anywhere}

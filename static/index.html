@@ -117,7 +117,7 @@ async function versions(){
  save.onclick=async()=>{
  if(editing||draft.value)return alert('请先保存草稿')
  if(!confirm('整篇恢复为预览版本，包括问答记录？当前版本会保留备份。'))return
- doc=await api('undo',{previous:v.rev});el('versionsBox').close();draw()
+ doc=await api('undo',{previous:v.rev});el('versionsBox').close();redrawLesson()
  }
  },list)
 }
@@ -154,8 +154,17 @@ async function exportPdf(btn){
  }catch(e){alert('导出失败：'+e.message)}
  finally{btn.disabled=false;btn.textContent='导出 PDF'}
 }
+async function redrawLesson(){
+ const y=scrollY,top=side.scrollTop
+ const opened=[...book.querySelectorAll('details')].map(node=>node.open)
+ draw()
+ book.querySelectorAll('details').forEach((node,i)=>node.open=opened[i]??node.open)
+ const current=doc
+ await Promise.all([...book.querySelectorAll('img')].map(img=>img.decode().catch(()=>{})))
+ if(current===doc){scrollTo(0,y);side.scrollTop=top}
+}
 function draw(){
- book.replaceChildren();delete book.dataset.exercise;nav.innerHTML='<b>课程目录</b>';nav.title=doc.workspace
+ book.replaceChildren();delete book.dataset.exercise;nav.innerHTML='<b>课程目录</b>';nav.title=doc.workspace;button('学习中心 · 搜索',openLibrary,nav);nav.append(preferences)
  for(let f of doc.files)button(f.replace('.md',''),()=>openDoc(f),nav)
  nav.append(document.createElement('hr'))
  let pos=0
@@ -172,8 +181,8 @@ function draw(){
  }
  button('编辑',()=>{
  if(editing)return;if(doc.body.replaceAll('\r\n','\n').slice(start,end)!==tok.raw)return alert('段落位置已变化，请使用外部编辑器');editing=true;let t=document.createElement('textarea');t.rows=7;t.value=tok.raw;box.replaceChildren(t)
- button('保存',async()=>{let s=doc.body.replaceAll('\r\n','\n');doc=await api('edit',{body:s.slice(0,start)+t.value+s.slice(end)});editing=false;draw()},box)
- button('取消',()=>{editing=false;draw()},box);t.focus()
+ button('保存',async()=>{let s=doc.body.replaceAll('\r\n','\n');doc=await api('edit',{body:s.slice(0,start)+t.value+s.slice(end)});editing=false;redrawLesson()},box)
+ button('取消',()=>{editing=false;redrawLesson()},box);t.focus()
  },box).className='edit'
 
  if(/^## .*练习/.test(tok.raw)){book.dataset.exercise='1'}
@@ -259,14 +268,15 @@ async function resumePage(){
  }
  scrollTo(0,y);restoring=false
 }
-async function openDoc(name){if(editing||draft.value)return alert('请先保存当前编辑');await bookmark();restoring=true;try{doc=await api('read',{name})}catch(e){restoring=false;throw e};anchor=parentID='';state=null;source=null;actions.hidden=true;reply.textContent='';showThought(false);quote.textContent='选中正文即可提问';draw();await resumePage()}
-async function record(kind){if(editing)return;if(draft.querySelector('.uploading'))return alert('请等待截图上传完成');let text=draft.value;if(!text.trim())return;doc=await api('add',{kind,text,anchor,parent:parentID,state,source});if(draft.value===text){draft.value='';discardDraft()}draw();let last=doc.records.at(-1);if(last.parent)reveal(el(last.id));return last}
+async function openDoc(name){if(editing||draft.value)return alert('请先保存当前编辑');await bookmark();restoring=true;try{doc=await api('read',{name})}catch(e){restoring=false;throw e};anchor=parentID='';state=null;source=null;actions.hidden=true;reply.textContent='';showThought(false);quote.textContent='选中正文即可提问';panel.hidden=true;draw();await resumePage();restoreDraft()}
+async function record(kind){if(editing)return;if(draft.querySelector('.uploading'))return alert('请等待截图上传完成');let text=draft.value;if(!text.trim())return;doc=await api('add',{kind,text,anchor,parent:parentID,state,source});if(draft.value===text){draft.value='';discardDraft()}refreshRecords();let last=doc.records.at(-1);if(last.parent)reveal(el(last.id));return last}
 async function instant(quick){
+ const withImages=!quick&&!!draft.querySelector('.attachment')&&confirm('将本次问题中的截图一并交给本机视觉模型？取消则只发送文字。')
  let orig=doc.name,q=quick?null:await record('Q');if(!quick&&!q)return
  let context=q?.anchor??anchor;actions.hidden=true;reply.textContent='正在查询本地模型…'
- try{let result=await api('ask',{anchor:context,text:q?.text||'用两句话解释这个术语'});if(orig!==doc.name)return
+ try{let result=await api('ask',{withImages,anchor:context,text:q?.text||'用两句话解释这个术语'});if(orig!==doc.name)return
  if(quick){reply.dataset.raw=result.answer;answerView(reply,result.answer);actions.hidden=false}
- if(q){doc=await api('add',{kind:'A',text:result.answer,anchor:q.anchor,parent:q.id});reply.textContent='';actions.hidden=true;draw();reveal(el(doc.records.at(-1).id))}
+ if(q){doc=await api('add',{kind:'A',text:result.answer,anchor:q.anchor,parent:q.id});reply.textContent='';actions.hidden=true;refreshRecords();reveal(el(doc.records.at(-1).id))}
  }catch{reply.textContent=quick?'暂时无法解释':'问题已保留，请稍后查看收件箱'}
 }
 
@@ -274,5 +284,5 @@ function follow(){focusAt(reply.dataset.raw||reply.textContent,'',null,null,'act
 
 onmessage=e=>{if([...book.querySelectorAll('iframe')].some(f=>f.contentWindow===e.source)&&e.data.type==='snapshot')focusAt('实验快照','',e.data.state,[...book.querySelectorAll('iframe')].find(f=>f.contentWindow===e.source).closest('section'))}
 </script>
-<script src="/static/marks.js"></script><script src="/static/thoughts.js"></script><script>openDoc()</script>
+<script src="/static/marks.js"></script><script src="/static/thoughts.js"></script><script src="/static/reading.js"></script><script>openDoc()</script>
 <script src="/static/center.js"></script><script src="/static/help.js"></script></html>

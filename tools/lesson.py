@@ -49,13 +49,8 @@ def batch(path):
                 if item[0] in ("text","angle"):
                     for number in re.findall(r"\d+(?:\.\d+)?",item[1][-1]):
                         require(number in re.findall(r"\d+(?:\.\d+)?",before),"题图出现题干未给的数字 "+number)
-        if kind=="电路" and all(len(part)==5 for part in spec["parts"]):
-            for k,ref,ns,col,r in spec["parts"]:
-                if k=="OP" and len(ns)==3:
-                    if "反相放大器" in text and "同相放大器" not in text:
-                        require(ns[0]!="0","反相放大器负端直接接地，请复核")
-                    if "同相放大器" in text and "反相放大器" not in text:
-                        require(ns[1]!="0","同相放大器正端直接接地，请复核")
+        if kind=="电路":
+            spec["context"]=text
         if spec["mode"]=="question":
             require(not re.search("虚地|虚短|答案是|解得|因此可得",caption),"题图包含解题提示")
         if kind in ("电路","曲线","关系","示意"):
@@ -69,6 +64,8 @@ def batch(path):
             spec["kind"]=NAMES[kind]
             im=draw(spec)
         check(im)
+        if kind=='电路':
+            print(f'图 {i} 已通过结构与排版检查，仍需检查最终课文中的图像及语义')
         dest=path.with_name(f"{path.stem}-{i:02}.png")
         link=f"{path.parent.resolve().name}/{dest.name}".replace(" ","%20")
         outputs.append((im,dest,f"{before}\n\n![图 {i}](<{link}>)\n\n{caption}\n"))

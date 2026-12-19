@@ -78,7 +78,12 @@ def render(path):
     check(not re.search(r"!\[.*?\]\(<?https?://|<img",md,re.I),"禁止外链图片")
     for suffix,content in [(".report.json",json.dumps(report,ensure_ascii=False,indent=2)),(".sections.md",md)]:
         path.with_suffix(suffix).write_text(content,encoding="utf8")
-    print("READY",path.with_suffix(".sections.md"))
+    # Resolve the same links the reader will use, relative to the lesson directory.
+    from review_lesson import review
+    key,count=review(path.with_suffix('.sections.md'),base=folder.parent)
+    check(count==len(rows),"配图条目数与输出不一致")
+    print("配图清单复核",count,key)
+    print("配图已生成，插入正文后须运行 tools/review_lesson.py 并逐图复核",path.with_suffix(".sections.md"))
     return report
 if __name__=="__main__":
     for f in sys.argv[1:]:render(Path(f))

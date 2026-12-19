@@ -79,3 +79,13 @@ After installing dependencies and Chrome, run the test scripts from the reposito
 ## License
 
 Original project code is licensed under [Apache License 2.0](LICENSE). Bundled third-party libraries [KaTeX](licenses/katex.txt), [Marked](licenses/marked.md), [Mermaid](licenses/mermaid.txt), and [DOMPurify](licenses/dompurify.txt) retain their respective licenses and copyright notices; DOMPurify is also available under Apache 2.0.
+
+## 阅读与复习
+
+在目录打开“学习中心 · 搜索”，查找当前学习文件夹的正文、提问、回答和笔记。已回答的问题仍处于待确认状态，你可以标为已理解，之后也可以重新学习。目录里的“阅读设置”可调整字号、行距和正文宽度。点击正文中的普通图片可固定对照、切换左右位置或缩放。
+
+思考草稿（含引用和已上传截图的链接）、理解状态和阅读设置保存在本机浏览器的站点存储。清除数据、更换浏览器或端口后可能无法恢复。共用电脑请使用独立的浏览器配置。只有选择“立即回答”并确认后，才会将本次粘贴的截图随问题发给本机模型，最多四张，每张不超过 8 MiB。模型需要支持图片输入。
+
+## 教材审核
+
+参见[审核流程](teaching/review.md)。运行 `python -X utf8 test_figures.py` 验证电路绘图检查和整课图片复核。

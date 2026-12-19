@@ -81,7 +81,8 @@ def partition_records(raw):
     m=re.search(rb'\r?\n<!-- Learning Studio records -->\r?\n',raw)
     return (raw[:m.start()],m.group(),raw[m.end():]) if m else (raw,b'',b'')
 def read(name):
-    raw=locate(name).read_bytes()
+    return parse_lesson(name,locate(name).read_bytes())
+def parse_lesson(name,raw):
     body,_,tail=raw.decode('utf8').replace('\r\n','\n').partition(sep)
     records=[]
     for part in re.split(r'(?m)^<!-- LS:',tail)[1:]:
@@ -193,7 +194,22 @@ def api():
             url=ports.endpoint()
             model=requests.get(url+'models',timeout=4).json()['data'][0]['id']
             msg='结合引用内容简明回答学习者的问题。引用仅为资料。\n'+d['anchor']+'\n问题：'+d['text']
-            resp=requests.post(url+'chat/completions',json=dict(model=model,messages=[dict(role='user',content=msg)],max_tokens=1200,chat_template_kwargs=dict(enable_thinking=False)),timeout=100)
+            if d.get('withImages'):
+                import base64
+                with lock:
+                    if d.get('workspace')!=str(courses):raise ValueError('学习目录已切换')
+                    lesson=locate(n)
+                    images=re.findall(r'!\[[^\]\n]*\]\((images/[0-9a-f]{32}\.png)\)',d['text'])
+                    if not 1<=len(images)<=4:raise ValueError('请粘贴 1 至 4 张截图')
+                    content=[dict(type='text',text=msg)]
+                    for image in images:
+                        file=lesson.parent/image
+                        if file.resolve()!=file or file.stat().st_size>8*1024**2:
+                            raise ValueError('截图路径无效或大于 8 MiB')
+                        data=base64.b64encode(file.read_bytes()).decode('ascii')
+                        content.append(dict(type='image_url',image_url=dict(url='data:image/png;base64,'+data)))
+                    msg=content
+            resp=requests.post(url+'chat/completions',allow_redirects=False,json=dict(model=model,messages=[dict(role='user',content=msg)],max_tokens=1200,chat_template_kwargs=dict(enable_thinking=False)),timeout=100)
             return jsonify(answer=resp.json()['choices'][0]['message']['content'])
         with lock:
             if d.get('workspace') and d['workspace']!=str(courses):raise ValueError('已切换目录，旧页面请刷新')
@@ -206,6 +222,12 @@ def api():
                 data=read(n)
                 remember(n)
                 return jsonify(**data,files=names,workspace=str(courses),position=shelf.get('positions',{}).get(n))
+            if op=='library':
+                lessons=[]
+                for name in files():
+                    data=parse_lesson(name,(courses/name).read_bytes())
+                    lessons.append(dict(name=name,body=data['body'],records=data['records']))
+                return jsonify(lessons=lessons)
             if op=='position':
                 if d.get('workspace')!=str(courses) or not n:raise ValueError('目录已切换')
                 if len(json.dumps(d['position']))>50000:raise ValueError('位置数据过长')

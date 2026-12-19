@@ -59,7 +59,64 @@ def route(nets,walls,bounds):
         rng.shuffle(order)
     raise ValueError("无法无交叉布线，请调整元件列行或将复杂图按功能拆分。检查网络 "+str(net))
 
-def circuit(parts,joins=None):
+def amplifier(parts):
+    """Compact layout only for the two exact single-stage resistor networks."""
+    if Counter(p[0].rstrip('|') for p in parts)!=Counter(['OP','IN','OUT','GND','R','R']):
+        return
+    devices={k:(ref,ns) for k,ref,ns,_,_ in parts}
+    u,(minus,plus,out)=devices['OP']
+    vi,(signal,)=devices['IN']
+    vo,(output,)=devices['OUT']
+    if output!=out or devices['GND'][1]!=['0'] or len({minus,out,signal,'0'})!=4:
+        return
+    if plus not in ('0',signal):
+        return
+    inv=plus=='0'
+    resistors={frozenset(ns):ref for k,ref,ns,_,_ in parts if k.rstrip('|')=='R'}
+    rf=resistors.get(frozenset([minus,out]))
+    r=resistors.get(frozenset([minus,signal if inv else '0']))
+    if not rf or not r:
+        return
+    d=sd.Drawing(show=False)
+    d.config(color=INK,lw=1.8,fontsize=15)
+    op=d.add(el.Opamp().anchor('in1').at((0,0)).right())
+    a,b,z=op.in1,op.in2,op.out
+    tap=(-.85,a.y)
+    branch=(z.x+.75,z.y)
+    def line(start,end):
+        need(start[0]==end[0] or start[1]==end[1],"运放外部走线应正交")
+        d.add(el.Line().at(start).to(end))
+    def port(pt,label,side):
+        d.add(el.Dot(open=True).at(pt).label(label,loc=side,ofst=.18))
+    need(a.y>b.y and tap[0]<a.x and branch[0]>z.x,"运放引脚方向异常")
+    line(tap,a)
+    line(z,(4,z.y))
+    port((4,z.y),vo,'right')
+    line(tap,(tap[0],1.6))
+    d.add(el.ResistorIEC().at((tap[0],1.6)).to((branch[0],1.6)).label(rf))
+    line((branch[0],1.6),branch)
+    for pt in (tap,branch):
+        d.add(el.Dot().at(pt))
+    left=(-3.6,a.y)
+    d.add(el.ResistorIEC().at(left).to(tap).label(r))
+    if inv:
+        port(left,vi,'left')
+        line(b,(tap[0],b.y))
+        d.add(el.Ground().at((tap[0],b.y)))
+    else:
+        d.add(el.Ground().at(left))
+        line((-3.6,b.y),b)
+        port((-3.6,b.y),vi,'left')
+    fig,ax=plt.subplots(figsize=(8,4.6))
+    d.draw(show=False,canvas=ax)
+    ax.text(*op.center,u,ha='center',va='center',fontsize=13,color=INK)
+    ax.set(xlim=(-4.6,5),ylim=(-2.25,2.45),aspect='equal')
+    ax.axis('off')
+    return checked(fig,d)
+
+
+def circuit(parts,joins=None,context=""):
+    from figure_audit import validate_parts
     # Verify independent pin constraints before choosing a layout.
     names={"OP":["-","+","OUT"],"NPN":["B","C","E"],"PNP":["B","C","E"],
            "NMOS":["G","D","S"],"PMOS":["G","D","S"]}
@@ -90,6 +147,14 @@ def circuit(parts,joins=None):
         need(len({pins[p] for p in group})==1,"题意要求同网，实际不符 "+str({p:pins[p] for p in group}))
     parts=[list(item) for item in parts]
     need(len({tuple(o[3:]) for o in parts})==len(parts),"网格重叠，每格只放一个元件")
+    need(len({p[1] for p in parts if p[0]!="GND"})==sum(p[0]!="GND" for p in parts),"非地元件位号不能重复")
+    for kind,ref,ns,c,r in parts:
+        need(isinstance(ref,str) and 0<len(ref)<=7 and ref.isprintable(),f"短位号 {ref}")
+        need(type(ns)==list and len(ns)==(1 if kind in ("IN","OUT","GND") else len(names.get(kind,["1","2"]))),f"{ref} 引脚数量不符")
+        need(all(type(i)==int and -12<=i<=12 for i in [c,r]),"列行须为 -12 到 12 的整数")
+    validate_parts(parts,context)
+    compact=amplifier(parts)
+    if compact is not None:return compact
     # Place bridges across an amplifier above it, orient their ends toward the nodes.
     for k,ref,ns,c,r in parts:
         if k!="OP" or len(ns)!=3:continue
@@ -241,4 +306,14 @@ def circuit(parts,joins=None):
     x1,x2=ax.get_xlim();y1,y2=ax.get_ylim()
     ax.set(xlim=(x1-1.1,x2+1.1),ylim=(y1-1.1,y2+1.1))
     fig.set_size_inches((x2-x1+2.2)*.76,(y2-y1+2.2)*.76)
-    return fig
+    return checked(fig,d)
+
+
+def checked(fig,drawing):
+    from figure_audit import validate_geometry
+    try:
+        validate_geometry(fig,drawing)
+        return fig
+    except Exception:
+        plt.close(fig)
+        raise
