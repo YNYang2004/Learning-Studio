@@ -57,6 +57,37 @@ def remember(name=None,position=None):
     if name:
         shelf['last']=name
         if position is not None:shelf.setdefault('positions',{})[name]=position
+    if position is None:
+        shelf['opened']=int(time.time())
+        touch_course(data,str(courses))
+    write_state(data)
+
+def course_lists(data):
+    pins=data.setdefault('pinned',[])
+    if 'recent' not in data:
+        # Older files have only the last folder and shelf insertion order.
+        prior=[data.get('folder'),*reversed(data['shelves'])]
+        data['recent']=list(dict.fromkeys(p for p in prior if p and p not in pins))[:5]
+    return pins,data['recent']
+
+def touch_course(data,path):
+    pins,recent=course_lists(data)
+    recent[:]=[p for p in recent if Path(p)!=Path(path)]
+    if not any(Path(p)==Path(path) for p in pins):
+        recent.insert(0,path)
+    del recent[5:]
+
+def home_data(data):
+    pins,recent=course_lists(data)
+    def describe(path):
+        shelf=data['shelves'].get(path,{})
+        return dict(path=path,title=Path(path).name or path,last=shelf.get('last'),
+                    opened=shelf.get('opened'),visited=len(shelf.get('positions',{})),
+                    pinned=any(Path(p)==Path(path) for p in pins))
+    return dict(current=describe(str(courses)),pinned=list(map(describe,pins)),
+                recent=list(map(describe,recent)))
+
+def write_state(data):
     statefile.parent.mkdir(parents=True,exist_ok=True)
     tmp=statefile.with_suffix('.'+uuid.uuid4().hex+'.tmp')
     tmp.write_text(json.dumps(data,ensure_ascii=False),encoding='utf8')
@@ -176,17 +207,38 @@ def api():
             r=requests.get(ports.endpoint(d['value'])+'models',timeout=5)
             r.raise_for_status()
             return jsonify(model=r.json()['data'][0]['id'])
-        if op=='choose':
-            chosen=select_folder()
-            if not chosen:return jsonify(cancel=True)
-            target=validate_folder(chosen)
+        if op in ('home','pinCourse','forgetCourse','openCourse','choose'):
+            chosen=None
+            if op=='choose':
+                chosen=select_folder()
+                if not chosen:return jsonify(cancel=True)
             with lock:
+                data=load_state()
+                if op=='home':return jsonify(home_data(data))
+                if d.get('workspace') and d['workspace']!=str(courses):
+                    raise ValueError('学习目录已切换，请刷新页面')
+                pins,recent=course_lists(data)
+                path=d.get('path')
+                if op!='choose' and path not in [*pins,*recent,str(courses)]:
+                    raise ValueError('课程目录记录已变化，请重新打开首页')
+                if op in ('pinCourse','forgetCourse'):
+                    pins[:]=[p for p in pins if Path(p)!=Path(path)]
+                    recent[:]=[p for p in recent if Path(p)!=Path(path)]
+                    if op=='pinCourse':
+                        if d.get('pin') is True:pins.insert(0,path)
+                        else:touch_course(data,path)
+                    write_state(data)
+                    return jsonify(home_data(data))
+                try:target=validate_folder(chosen or path)
+                except OSError:raise ValueError('目录不可用，请检查磁盘或重新选择文件夹')
                 previous=courses
                 courses=target
-                if not files():
+                try:
+                    if not files():raise ValueError('请选择有 Markdown 课文的学习文件夹')
+                    remember()
+                except Exception:
                     courses=previous
-                    raise ValueError('请选择有 Markdown 课文的学习文件夹')
-                remember()
+                    raise
                 return jsonify(reload=True)
         n=d.get('name')
 
@@ -313,7 +365,7 @@ if __name__=='__main__':
         except (OSError,SystemExit):
             print('无法启动，请双击 ChangePort.bat 修改阅读器端口')
             raise
-        webbrowser.open(f'http://127.0.0.1:{port}')
+        webbrowser.open(f'http://127.0.0.1:{port}/'+('' if globals().get('explicit') else '?home'))
         server.serve_forever()
     elif sys.argv[1]=='current':
         if not globals().get('explicit'):resume_folder()

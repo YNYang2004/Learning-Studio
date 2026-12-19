@@ -83,6 +83,7 @@ draft.onpaste=async e=>{
  e.preventDefault()
  const files=[...e.clipboardData.files].filter(f=>f.type.startsWith('image/'))
  if(!files.length){document.execCommand('insertText',false,e.clipboardData.getData('text/plain'));return}
+ saveDraft()
  const range=getSelection().getRangeAt(0).cloneRange()
  if(!draft.contains(range.commonAncestorContainer))return
  range.deleteContents()

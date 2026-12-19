@@ -3,12 +3,14 @@ draftStatus.setAttribute('role','status')
 draft.after(draftStatus)
 function draftKey(){return 'ls.draft.'+JSON.stringify([doc.workspace,doc.name])}
 function saveDraft(){
- if(!doc||doc.workspace==='pdf'||draft.querySelector('.uploading'))return
+ clearTimeout(draftTimer)
+ if(restoring||!doc||doc.workspace==='pdf'||draft.querySelector('.uploading'))return
  try{
   const text=draft.value
   if(text)localStorage.setItem(draftKey(),JSON.stringify({text,anchor,parentID,source,state,inlineAfter}))
   else localStorage.removeItem(draftKey())
   draftStatus.textContent=text?'草稿已保存到此浏览器':''
+  return true
  }catch{draftStatus.textContent='浏览器存储不可用，请复制草稿备份'}
 }
 function restoreDraft(){
@@ -17,19 +19,33 @@ function restoreDraft(){
  try{
   const saved=JSON.parse(localStorage.getItem(draftKey()))
   if(!saved?.text)return
+  draftObserver.disconnect()
   draft.value=saved.text
+  observeDraft()
   anchor=saved.anchor||''
   source=saved.source
   state=saved.state
   parentID=doc.records.some(r=>r.id===saved.parentID)?saved.parentID:''
   inlineAfter=parentID
   attachments(quote,anchor||'选中正文即可提问')
+  const top=side.scrollTop
   showThought(true)
+  if(doc.position?.side!=null)side.scrollTop=top
   draftStatus.textContent=saved.parentID&&!parentID?'原追问对象已删除，已恢复为独立草稿':'已恢复上次草稿'
  }catch{draftStatus.textContent='无法载入草稿，请检查浏览器存储'}
 }
-draft.addEventListener('input',saveDraft)
-new MutationObserver(saveDraft).observe(draft,{childList:true,subtree:true})
+let draftTimer
+function queueDraft(){
+ clearTimeout(draftTimer)
+ if(!draft.value){saveDraft();return}
+ draftStatus.textContent='草稿待保存…'
+ draftTimer=setTimeout(saveDraft,2000)
+}
+draft.addEventListener('input',queueDraft)
+const draftObserver=new MutationObserver(queueDraft)
+function observeDraft(){draftObserver.observe(draft,{childList:true,subtree:true})}
+addEventListener('pagehide',saveDraft)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveDraft()})
 const panel=document.createElement('div')
 panel.id='pinFigure'
 panel.hidden=true
@@ -47,9 +63,13 @@ controls[1].onclick=()=>scalePin(25)
 controls[2].onclick=()=>panel.classList.toggle('left')
 controls[3].onclick=()=>panel.hidden=true
 panel.querySelector('section').onwheel=e=>{
- if(!e.ctrlKey)return
+ if(!e.deltaY)return
  e.preventDefault()
+ const box=pinned.getBoundingClientRect()
+ const fractionX=(e.clientX-box.left)/box.width,fractionY=(e.clientY-box.top)/box.height
  scalePin(e.deltaY<0?25:-25)
+ const next=pinned.getBoundingClientRect()
+ viewport.scrollBy(next.left+fractionX*next.width-e.clientX,next.top+fractionY*next.height-e.clientY)
 }
 book.addEventListener('click',e=>{
  if(!e.target.matches('img')||e.target.closest('a,button,.thought-mark'))return
@@ -58,9 +78,12 @@ book.addEventListener('click',e=>{
  zoom=100
  scalePin(0)
  panel.hidden=false
+ viewport.scrollTo(0,0)
 })
 document.addEventListener('keydown',e=>{
- if(e.key==='Escape'&&!document.querySelector('dialog[open]'))panel.hidden=true
+ if(e.key==='Escape'&&!panel.hidden&&!document.querySelector('dialog[open]')){
+  panel.hidden=true;e.preventDefault()
+ }
 })
 const library=document.createElement('dialog')
 library.id='library'
@@ -80,11 +103,13 @@ async function openLibrary(){
     const entry=document.createElement('div')
     results.append(entry)
     button(title,async()=>{
-     if(editing||draft.value)return alert('请先保存当前编辑或草稿')
+     if(editing||draft.querySelector('.uploading'))return alert('请先完成编辑或等待图片上传')
      library.close()
      if(doc.name!==name)await openDoc(name)
+     else rememberJump()
+     if(doc.name!==name)return
      if(record){
-      side.hidden=false
+      showSide()
       const card=el(record.id)
       if(card)reveal(card)
      }else if(line){
@@ -137,8 +162,8 @@ for(const [label,key,values,unit] of [
  preferences.append(row)
  choices.add(new Option('默认',''))
  for(const val of values)choices.add(new Option(val+unit,val+unit))
- const apply=()=>{book.style.setProperty(key,choices.value);book.style.marginInline='auto'}
+ const apply=()=>{book.style.setProperty(key,choices.value);book.style.marginInline='auto';if(key==='max-width')document.querySelector('article').style.setProperty('--article',choices.value?'calc('+choices.value+' + 108px)':'900px')}
  try{choices.value=localStorage.getItem('ls.reader.'+key)||''}catch{}
- choices.onchange=()=>{apply();try{localStorage.setItem('ls.reader.'+key,choices.value)}catch{}}
+ choices.onchange=()=>{keepPlace(apply);try{localStorage.setItem('ls.reader.'+key,choices.value)}catch{}}
  apply()
 }

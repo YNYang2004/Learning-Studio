@@ -14,8 +14,8 @@ button,select,textarea{font:inherit;color:inherit;border:1px solid #d5e2e0;borde
 .thought-mark{border-bottom:1.5px dashed #087b70;cursor:pointer;padding-bottom:2px}
 .thought-mark:hover{background:#d9f4eb}
 @media print{.thought-mark{border:none}}
-</style><link rel="stylesheet" href="/static/thoughts.css"><link rel="stylesheet" href="/static/help.css">
-<header><div class="brand"><img src="/static/logo.jpg" alt=""><strong>Learning Studio</strong><button aria-label="课程目录" onclick="nav.hidden=!nav.hidden">☰</button></div><button onclick="choose()">打开学习文件夹</button><select id="depth"><option>速成</option><option selected>标准</option><option>深入</option></select><button id="expand">全部展开</button><button onclick="exportPdf(this)">导出 PDF</button><button onclick="el('mobilePdf').click()">导回批注</button><input type="file" hidden id="mobilePdf" accept=".pdf" onchange="mobileImport(this)"><button onclick="centerOpen()">Agent 协作</button><button onclick="side.hidden=!side.hidden">思考栏</button></header>
+</style><link rel="stylesheet" href="/static/thoughts.css"><link rel="stylesheet" href="/static/help.css"><link rel="stylesheet" href="/static/reader.css"><link rel="stylesheet" href="/static/home.css">
+<header><div class="brand"><img src="/static/logo.jpg" alt=""><strong>Learning Studio</strong><button aria-label="课程目录" onclick="togglePane(nav)">☰</button></div><button onclick="choose()">打开学习文件夹</button><select id="depth"><option>速成</option><option selected>标准</option><option>深入</option></select><button id="expand">全部展开</button><button onclick="exportPdf(this)">导出 PDF</button><button onclick="el('mobilePdf').click()">导回批注</button><input type="file" hidden id="mobilePdf" accept=".pdf" onchange="mobileImport(this)"><button onclick="centerOpen()">Agent 协作</button><button onclick="togglePane(side)">思考栏</button></header>
 <dialog id="versionsBox" style="width:min(800px,95vw);border:1px solid #cdd;border-radius:12px"><button onclick="el('versionsBox').close()">关闭</button>　历史版本 · 仅供预览，恢复前会备份当前文件<div id="versionsList" style="max-height:22vh;overflow:auto"></div><pre id="verText" style="max-height:45vh;white-space:pre-wrap;overflow:auto"></pre><button hidden id="restoreVersion">恢复此版本</button></dialog>
 <div id="stale" hidden style="position:fixed;bottom:16px;left:25%;z-index:8;background:#fff5d2;padding:12px">磁盘上的课程已变化。请先复制未保存的文字。<button onclick="location.reload()">重新加载</button></div>
 <main><nav id="nav"></nav><article><div id="book"></div><div id="paper"></div></article>
@@ -30,7 +30,7 @@ async function api(op,args={}){
  let r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,workspace:doc?.workspace,name:doc?.name,rev:doc?.rev,...args})})
  let data=await r.json();if(data.error){alert(data.error);throw Error(data.error)}return data
 }
-async function choose(){if(editing||draft.value)return alert('请先保存草稿');await bookmark();let r=await api('choose');if(r.reload)location.reload()}
+async function choose(){if(editing||draft.querySelector('.uploading')||(draft.value&&!saveDraft()))return alert('请先完成编辑或保存草稿');await bookmark();let r=await api('choose');if(r.reload)location.replace('/')}
 function button(label,fn,node){let b=document.createElement('button');b.textContent=label;b.onclick=fn;node.append(b);return b}
 
 let source=null,selectionBlock=null
@@ -65,7 +65,7 @@ function showThought(open){
  btn.setAttribute('aria-expanded',String(open))
  btn.textContent=open?'收起':draft.value||anchor?'继续编辑':'＋ 新建思考'
  if(open){
- side.hidden=false
+ showSide()
  draft.focus({preventScroll:true})
  if(inlineAfter)composer.scrollIntoView({block:'nearest'})
  else side.scrollTop=0
@@ -155,16 +155,18 @@ async function exportPdf(btn){
  finally{btn.disabled=false;btn.textContent='导出 PDF'}
 }
 async function redrawLesson(){
- const y=scrollY,top=side.scrollTop
+ const position=locationSnapshot()
  const opened=[...book.querySelectorAll('details')].map(node=>node.open)
- draw()
+ draw(true)
  book.querySelectorAll('details').forEach((node,i)=>node.open=opened[i]??node.open)
  const current=doc
  await Promise.all([...book.querySelectorAll('img')].map(img=>img.decode().catch(()=>{})))
- if(current===doc){scrollTo(0,y);side.scrollTop=top}
+ if(current===doc)position.restore()
 }
-function draw(){
- book.replaceChildren();delete book.dataset.exercise;nav.innerHTML='<b>课程目录</b>';nav.title=doc.workspace;button('学习中心 · 搜索',openLibrary,nav);nav.append(preferences)
+function draw(preserve=false){
+ const old=[...book.children]
+ const frames=preserve?[...book.querySelectorAll('iframe')]:[]
+ delete book.dataset.exercise;nav.innerHTML='<b>课程目录</b>';nav.title=doc.workspace;button('学习中心 · 搜索',openLibrary,nav);nav.append(preferences)
  for(let f of doc.files)button(f.replace('.md',''),()=>openDoc(f),nav)
  nav.append(document.createElement('hr'))
  let pos=0
@@ -174,13 +176,17 @@ function draw(){
  let match=tok.raw.match(/^:::([123]) (.+)\n([\s\S]+)/)
  if(match){let d=document.createElement('details');d.dataset.level=match[1];let sum=document.createElement('summary');sum.textContent=match[2];d.append(sum);let inner=document.createElement('div');markup(inner,match[3]);d.append(inner);box.append(d)}
  else markup(box,tok.raw)
- let h=box.querySelector('h2');if(h&&book.dataset.exercise){let area=document.createElement('div');area.className='space';box.before(area);delete book.dataset.exercise}if(h)button(h.textContent,()=>box.scrollIntoView(),nav)
+ let h=box.querySelector('h2');if(h&&book.dataset.exercise){let area=document.createElement('div');area.className='space';box.before(area);delete book.dataset.exercise}if(h)button(h.textContent,()=>{rememberJump();box.scrollIntoView();if(narrow.matches)nav.hidden=true},nav)
  for(let a of box.querySelectorAll('a')){
  let href=a.getAttribute('href')||'';if(!href.endsWith('.html')||href.includes(':'))continue
- a.href=asset(href);a.target='_blank';let frame=document.createElement('iframe');frame.sandbox='allow-scripts';frame.src=a.href;a.after(frame)
+ a.href=asset(href);a.target='_blank';const i=frames.findIndex(f=>f.src===a.href)
+ if(i>=0&&a.parentNode.moveBefore){a.parentNode.moveBefore(frames.splice(i,1)[0],a.nextSibling);continue}
+ let frame=document.createElement('iframe');frame.sandbox='allow-scripts';frame.src=a.href;a.after(frame)
  }
  button('编辑',()=>{
- if(editing)return;if(doc.body.replaceAll('\r\n','\n').slice(start,end)!==tok.raw)return alert('段落位置已变化，请使用外部编辑器');editing=true;let t=document.createElement('textarea');t.rows=7;t.value=tok.raw;box.replaceChildren(t)
+ if(editing)return;if(doc.body.replaceAll('\r\n','\n').slice(start,end)!==tok.raw)return alert('段落位置已变化，请使用外部编辑器');editing=true;let t=document.createElement('textarea');t.rows=7;t.value=tok.raw
+ for(const child of box.children)child.hidden=true
+ box.append(t)
  button('保存',async()=>{let s=doc.body.replaceAll('\r\n','\n');doc=await api('edit',{body:s.slice(0,start)+t.value+s.slice(end)});editing=false;redrawLesson()},box)
  button('取消',()=>{editing=false;redrawLesson()},box);t.focus()
  },box).className='edit'
@@ -188,6 +194,7 @@ function draw(){
  if(/^## .*练习/.test(tok.raw)){book.dataset.exercise='1'}
  }
  if(book.dataset.exercise){let a=document.createElement('div');a.className='space';book.append(a)}
+ old.forEach(node=>node.remove())
  drawRecords()
  depth.onchange()
 }
@@ -223,7 +230,7 @@ function drawRecords(){
  if(!target&&r.source?.slices)target=findBlock({source:r.source,anchor:r.source.text})
  if(target&&r.kind!='A'){
  const markedText=markRecord(r,target)
- button('回到原文',()=>{target.querySelectorAll('details').forEach(d=>d.open=true);(markedText||target).scrollIntoView({block:'center'});(markedText||target).animate([{background:'#fff0b8'},{background:'transparent'}],1800)},div)
+ button('回到原文',()=>{rememberJump();if(narrow.matches)side.hidden=true;target.querySelectorAll('details').forEach(d=>d.open=true);(markedText||target).scrollIntoView({block:'center'});(markedText||target).animate([{background:'#fff0b8'},{background:'transparent'}],1800)},div)
  }
  historyList.append(div);button('删除',()=>removeRecord(r),div);button('追问',()=>focusAt(r.text,r.id,r.state),div)
  }
@@ -243,13 +250,14 @@ function bookmark(){
  let blocks=sections(),line=document.querySelector('header').getBoundingClientRect().bottom
  let index=blocks.findIndex(b=>b.getBoundingClientRect().bottom>line)
  let node=blocks[index]
- let position={y:scrollY,index,key:node?keyOf(node):'',offset:node?node.getBoundingClientRect().top-line:0,
+ let position={y:scrollY,side:side.scrollTop,nav:nav.scrollTop,index,key:node?keyOf(node):'',offset:node?node.getBoundingClientRect().top-line:0,
  depth:depth.selectedIndex,open:[...book.querySelectorAll('details')].map(d=>d.open)}
  return fetch('/api',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'position',workspace:doc.workspace,name:doc.name,position})}).catch(()=>{})
 }
 function schedule(){if(!restoring){clearTimeout(timer);timer=setTimeout(bookmark,350)}}
 addEventListener('scroll',schedule,{passive:true})
 addEventListener('pagehide',bookmark)
+for(const pane of [side,nav])pane.addEventListener('scroll',schedule,{passive:true})
 document.addEventListener('visibilitychange',()=>{if(document.hidden)bookmark()})
 depth.addEventListener('change',schedule)
 book.addEventListener('toggle',schedule,true)
@@ -266,17 +274,26 @@ async function resumePage(){
  if(!node||keyOf(node)!==p.key)node=blocks.find(b=>keyOf(b)===p.key)
  if(node)y=scrollY+node.getBoundingClientRect().top-document.querySelector('header').getBoundingClientRect().bottom-p.offset
  }
- scrollTo(0,y);restoring=false
+ scrollTo(0,y);side.scrollTop=p?.side||0;nav.scrollTop=p?.nav||0;restoring=false
 }
-async function openDoc(name){if(editing||draft.value)return alert('请先保存当前编辑');await bookmark();restoring=true;try{doc=await api('read',{name})}catch(e){restoring=false;throw e};anchor=parentID='';state=null;source=null;actions.hidden=true;reply.textContent='';showThought(false);quote.textContent='选中正文即可提问';panel.hidden=true;draw();await resumePage();restoreDraft()}
-async function record(kind){if(editing)return;if(draft.querySelector('.uploading'))return alert('请等待截图上传完成');let text=draft.value;if(!text.trim())return;doc=await api('add',{kind,text,anchor,parent:parentID,state,source});if(draft.value===text){draft.value='';discardDraft()}refreshRecords();let last=doc.records.at(-1);if(last.parent)reveal(el(last.id));return last}
+async function openDoc(name,back=false){
+ if(restoring||editing||draft.querySelector('.uploading'))return alert('请先完成编辑或等待页面加载')
+ if(draft.value&&!saveDraft())return alert('草稿无法自动保存，请先保存提问或笔记')
+ if(!back&&name!==doc?.name)rememberJump()
+ await bookmark();restoring=true;try{doc=await api('read',{name})}catch(e){restoring=false;throw e};draftObserver.disconnect()
+ draft.value='';inlineAfter=anchor=parentID='';state=null;source=null;actions.hidden=true;reply.textContent='';showThought(false);quote.textContent='选中正文即可提问';panel.hidden=true;draw()
+ if(narrow.matches)nav.hidden=true
+ await resumePage()
+ restoreDraft()
+ observeDraft()}
+async function record(kind){if(editing)return;if(draft.querySelector('.uploading'))return alert('请等待截图上传完成');let text=draft.value;if(!text.trim())return;doc=await api('add',{kind,text,anchor,parent:parentID,state,source});if(draft.value===text){draft.value='';discardDraft()}refreshRecords();let last=doc.records.at(-1);return last}
 async function instant(quick){
  const withImages=!quick&&!!draft.querySelector('.attachment')&&confirm('将本次问题中的截图一并交给本机视觉模型？取消则只发送文字。')
  let orig=doc.name,q=quick?null:await record('Q');if(!quick&&!q)return
  let context=q?.anchor??anchor;actions.hidden=true;reply.textContent='正在查询本地模型…'
  try{let result=await api('ask',{withImages,anchor:context,text:q?.text||'用两句话解释这个术语'});if(orig!==doc.name)return
  if(quick){reply.dataset.raw=result.answer;answerView(reply,result.answer);actions.hidden=false}
- if(q){doc=await api('add',{kind:'A',text:result.answer,anchor:q.anchor,parent:q.id});reply.textContent='';actions.hidden=true;refreshRecords();reveal(el(doc.records.at(-1).id))}
+ if(q){doc=await api('add',{kind:'A',text:result.answer,anchor:q.anchor,parent:q.id});reply.textContent='';actions.hidden=true;refreshRecords()}
  }catch{reply.textContent=quick?'暂时无法解释':'问题已保留，请稍后查看收件箱'}
 }
 
@@ -284,5 +301,5 @@ function follow(){focusAt(reply.dataset.raw||reply.textContent,'',null,null,'act
 
 onmessage=e=>{if([...book.querySelectorAll('iframe')].some(f=>f.contentWindow===e.source)&&e.data.type==='snapshot')focusAt('实验快照','',e.data.state,[...book.querySelectorAll('iframe')].find(f=>f.contentWindow===e.source).closest('section'))}
 </script>
-<script src="/static/marks.js"></script><script src="/static/thoughts.js"></script><script src="/static/reading.js"></script><script>openDoc()</script>
+<script src="/static/marks.js"></script><script src="/static/thoughts.js"></script><script src="/static/reading.js"></script><script src="/static/reader-controls.js"></script><script src="/static/home.js"></script>
 <script src="/static/center.js"></script><script src="/static/help.js"></script></html>

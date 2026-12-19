@@ -1,0 +1,34 @@
+#courseHome{width:100%;height:100%;max-width:none;max-height:none;border:0;border-radius:0;padding:0;background:#f4f8f7;color:#173b41;overscroll-behavior:contain}
+body:has(#courseHome[open]){overflow:hidden}
+.shelf{width:min(940px,94%);margin:0 auto;padding:30px 0 64px}
+.homeTop,.courseRow,.resume>div{display:flex;align-items:center;gap:10px}
+.homeTop strong{margin-right:auto;font:700 24px Georgia;color:#00695e}
+.homeTop{margin-bottom:24px;flex-wrap:wrap}
+.resume{background:linear-gradient(115deg,#10494b,#087b70);border-radius:18px;padding:26px 34px;color:white;overflow-wrap:anywhere}
+#courseHome .resume h1{color:white;margin:6px 0}
+.resume p{margin:0}
+#courseHome .resume small{color:#c4ebe4}
+.resume>div{margin-top:18px}
+#courseHome .resume button{background:white;color:#145451;padding:6px 18px}
+#courseHome .resume button+button{color:white;background:transparent;border-color:#8ec2bd}
+#courseHome .resume button:hover{background:#c9f2ea;color:#10494b}
+.shelf h2{font-size:18px;margin:24px 0 9px}
+.courseRow{border-bottom:1px solid #cededb;padding:10px 0}
+.courseRow button:first-child{flex:1;min-width:0;background:transparent;text-align:left;border:0;overflow-wrap:anywhere;color:inherit}
+.courseRow button:first-child:hover{background:#11857514}
+.courseRow b{font-size:17px;margin-right:15px}
+.courseRow small{display:block;color:#517073}
+.courseRow button{font-size:14px}
+.night #courseHome{background:#15262d;color:#e3f2f2}
+.night #courseHome :is(strong,small){color:#9edcd1}
+.night .courseRow{border-color:#38545a}
+@media(max-width:920px){
+ header:not(.expanded)>.homeSwitch{display:block!important}
+ .focused header>.homeSwitch{display:none!important}
+ .courseRow>div{display:none}
+ .courseRow span{display:block}
+ .courseRow{gap:4px}
+ .resume{padding:20px}
+ .shelf{padding-top:16px}
+}
+@media print{#courseHome{display:none}}

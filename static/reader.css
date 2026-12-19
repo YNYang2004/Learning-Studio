@@ -1,0 +1,67 @@
+@media screen{
+header{gap:6px;flex-wrap:wrap;padding:10px 16px}
+header button,header select{padding:4px 8px;font-size:14px}
+header button:disabled{opacity:.45;cursor:default}
+nav,aside,.divider{top:var(--bar,66px);height:calc(100dvh - var(--bar,66px))}
+nav,aside{width:var(--width);flex-shrink:0;overscroll-behavior:contain}
+nav{max-width:27vw}
+aside{max-width:48vw}
+article{max-width:var(--article,900px)}
+section{scroll-margin-top:calc(var(--bar,66px) + 12px)}
+.divider{position:sticky;width:9px;flex:none;cursor:col-resize;touch-action:none;background:linear-gradient(#c0d6d1,#c0d6d1) center/3px 46px no-repeat}
+.divider:hover,.divider:focus-visible{background-color:#53bda335}
+nav[hidden]+.divider,.divider:has(+aside[hidden]),.focused :is(nav,aside,.divider),.focused header>:not(.brand,.focusSwitch,.returnSwitch){display:none}
+.resizing{cursor:col-resize;user-select:none}
+.resizing iframe{pointer-events:none}
+#pinFigure img{max-height:none}
+#pinFigure.wide{inset:3vh 3vw;width:94vw!important;height:94vh!important;max-height:none;resize:none}
+#pinFigure section{overscroll-behavior:contain}
+#pinFigure button{padding:3px 6px}
+#book img{cursor:zoom-in}
+body.night{color-scheme:dark;background:#132027;color:#dce8eb}
+.night :is(header,nav,aside,dialog,#library,#pop,#imagePreview,#pinFigure>div,details,.record-ref,.formatted pre,.formatted table){background:#1c3039;color:#dce8eb;border-color:#38535c}
+.night :is(.entry,blockquote,button,select,textarea,input,#draft,#library input){background:#233c46;color:#e4f0f1;border-color:#46636e}
+.night :is(strong,h1,h2,h3,summary,a,.record-title,small,#draft+small){color:#83dcca}
+.night :is(.record-label,.record-time,#draft:empty:before){color:#adc3ce}
+.night .record-body{color:#e2eff1}
+.night button:not(:disabled):hover,.night .go{background:#086e64;color:white}
+.night .thought-mark{border-color:#84e0ce}
+.night .thought-mark:hover{background:#325b57}
+.night #book img,.night iframe{background:white}
+@media(max-width:920px){
+ article{padding-inline:30px}
+ .edit{right:-26px}
+ .divider{display:none}
+ nav,aside{position:fixed;z-index:2;max-width:92vw;box-shadow:0 10px 18px #1233}
+ aside{right:0}
+ nav{left:0}
+}
+}
+@media print{.divider{display:none}}
+@media screen{
+ section .edit{left:calc(100% + 5px);right:auto;white-space:nowrap}
+ .edit .tip{display:none}
+ .night #discard{color:#ffbdb6}
+ .night #discard:hover{background:#703a3a}
+ .night #draft+small{color:#9acdc5}
+ .night #tipCard,.night #tipCard b{background:#233c46;color:#def5ef}
+ .night #pinFigure>div{background:#233c46}
+ #pinFigure img{cursor:grab;user-select:none}
+ #pinFigure img:active{cursor:grabbing}
+ #pinFigure section{padding:0;border:0}
+}
+@media screen and (max-width:920px){
+ article{padding:12px 46px 90px 15px}
+ header{padding:6px 10px}
+ header .brand{gap:7px}
+ header strong{font-size:18px}
+ header .brand img{width:30px;height:30px}
+ header .tip{display:none}
+ header button,header select{font-size:13px;padding:3px 6px}
+ header:not(.expanded)>:is(button,select):not(.focusSwitch,.returnSwitch,.compactMenu,.sideSwitch){display:none}
+ .focused header .brand{display:flex}
+ h1{font-size:26px}
+ .katex-display,article pre,article table{display:block;overflow-x:auto}
+}
+@media screen and (min-width:921px){.compactMenu{display:none}}
+@media print{#book{font-size:inherit!important;line-height:inherit!important;max-width:none!important}}

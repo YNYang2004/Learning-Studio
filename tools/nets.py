@@ -59,6 +59,63 @@ def route(nets,walls,bounds):
         rng.shuffle(order)
     raise ValueError("无法无交叉布线，请调整元件列行或将复杂图按功能拆分。检查网络 "+str(net))
 
+def basic_stage(parts):
+    """Use native symbols for a follower or a two-element passive stage."""
+    kinds=Counter(p[0].rstrip('|') for p in parts)
+    if kinds not in [Counter(k.split()) for k in ('IN OUT OP','IN OUT GND R R','IN OUT GND R C')]:
+        return
+    devices={k:(ref,ns) for k,ref,ns,_,_ in parts}
+    vi,(signal,)=devices['IN']
+    vo,(output,)=devices['OUT']
+    if len({signal,output,'0'})!=3:
+        return
+    d=sd.Drawing(show=False)
+    d.config(color=INK,lw=1.8,fontsize=15)
+    def line(a,b):
+        d.add(el.Line().at(a).to(b))
+    def port(pt,label,side):
+        d.add(el.Dot(open=True).at(pt).label(label,loc=side,ofst=.18))
+    if 'OP' in devices:
+        ref,nets=devices['OP']
+        if nets!=[output,signal,output]:
+            return
+        op=d.add(el.Opamp().right().anchor('in1').at((0,0)))
+        left=(-1.65,op.in2.y)
+        right=(4,op.out.y)
+        port(left,vi,'left')
+        line(left,op.in2)
+        line(op.out,right)
+        port(right,vo,'right')
+        tap=(3,op.out.y)
+        path=[op.in1,(-.75,0),(-.75,1.4),(3,1.4),tap]
+        for a,b in zip(path,path[1:]):line(a,b)
+        d.add(el.Dot().at(tap))
+        fig,ax=plt.subplots(figsize=(7,4))
+        d.draw(show=False,canvas=ax)
+        ax.text(*op.center,ref,ha='center',va='center',fontsize=13,color=INK)
+        ax.set(xlim=(-2.65,5),ylim=(-2,2),aspect='equal')
+    else:
+        if devices['GND'][1]!=['0']:return
+        edges={frozenset(ns):(k.rstrip('|'),ref) for k,ref,ns,_,_ in parts if k.rstrip('|') in ('R','C')}
+        series=edges.get(frozenset((signal,output)))
+        shunt=edges.get(frozenset((output,'0')))
+        if not series or not shunt:return
+        symbols={'R':el.ResistorIEC,'C':el.Capacitor}
+        port((0,0),vi,'left')
+        d.add(symbols[series[0]]().at((0,0)).to((3,0)).label(series[1]))
+        line((3,0),(5,0))
+        port((5,0),vo,'right')
+        d.add(el.Dot().at((3,0)))
+        d.add(symbols[shunt[0]]().at((3,0)).down().length(2.1))
+        d.add(el.Ground().at((3,-2.1)))
+        fig,ax=plt.subplots(figsize=(7,4))
+        d.draw(show=False,canvas=ax)
+        ax.text(3.5,-1.05,shunt[1],ha='left',va='center',fontsize=15,color=INK)
+        ax.set(xlim=(-1,6),ylim=(-3.15,1.1),aspect='equal')
+    ax.axis('off')
+    return checked(fig,d)
+
+
 def amplifier(parts):
     """Compact layout only for the two exact single-stage resistor networks."""
     if Counter(p[0].rstrip('|') for p in parts)!=Counter(['OP','IN','OUT','GND','R','R']):
@@ -153,7 +210,7 @@ def circuit(parts,joins=None,context=""):
         need(type(ns)==list and len(ns)==(1 if kind in ("IN","OUT","GND") else len(names.get(kind,["1","2"]))),f"{ref} 引脚数量不符")
         need(all(type(i)==int and -12<=i<=12 for i in [c,r]),"列行须为 -12 到 12 的整数")
     validate_parts(parts,context)
-    compact=amplifier(parts)
+    compact=basic_stage(parts) or amplifier(parts)
     if compact is not None:return compact
     # Place bridges across an amplifier above it, orient their ends toward the nodes.
     for k,ref,ns,c,r in parts:

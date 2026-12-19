@@ -63,7 +63,7 @@ book.addEventListener('click',e=>{
  const marks=[]
  for(let m=e.target.closest('.thought-mark');m;m=m.parentElement.closest('.thought-mark'))marks.push(m)
  if(!marks.length)return
- side.hidden=false
+ rememberJump();showSide()
  const card=el(marks[0].dataset.record)
  reveal(card)
  for(const m of marks)el(m.dataset.record).animate([{background:'#b9eee0'},{background:'white'}],1600)

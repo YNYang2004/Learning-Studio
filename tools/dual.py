@@ -24,6 +24,18 @@ def render(path):
         check(before and "![" not in before+caption,"正文写在 before，不要手写图片链接")
         spec=row.get("spec")
         web=row.get("web")
+        live=None
+        if "modelCircuit" in row:
+            from propose_circuit import tasks,generate
+            check(mode=="teach" and not spec and not web,"本机生成仅适用于独立讲解图")
+            options={title.split("，")[0]:(title,parts,nets) for title,parts,nets in tasks()}
+            check(row["modelCircuit"] in options,"请选择 "+str(list(options)))
+            live={}
+            generated,verified=generate(*options[row["modelCircuit"]],live)
+            spec=generated["spec"]
+            caption=generated["caption"]
+            if any(p[0]=="OP" for p in spec["parts"]):caption+=" 图中省略供电引脚。"
+
         reason=None
         if web and not spec and re.search(r"原理图|逻辑框图|响应曲线|函数曲线|电路接线图|[Ss]chematic|[Bb]lock diagram",str(web.get("topic",""))):
             reason="精确图必须调用程序绘图"
@@ -66,6 +78,10 @@ def render(path):
             f=Path(tmp)/(stem+".json");f.write_bytes(raw)
             lesson.batch(f)
             pic=Path(tmp)/(stem+"-01.png")
+            if live is not None:
+                from PIL import Image, ImageChops
+                with Image.open(pic) as final:
+                    check(final.size==verified.size and ImageChops.difference(final.convert("RGB"),verified).getbbox() is None,"模型审核后图片发生变化")
             for source in [f,pic]:
                 dest=folder/source.name
                 if dest.exists():
@@ -73,7 +89,7 @@ def render(path):
                 else:shutil.copyfile(source,dest)
         link=quote(folder.name+"/"+pic.name)
         sections.append(f"{before}\n\n![图 {i}]({link})\n\n{caption}")
-        report.append(dict(index=i,route="draw",mode=mode,image=pic.name,reason=reason))
+        report.append(dict(index=i,route="draw",mode=mode,image=pic.name,reason=reason,modelReview=live))
     md="\n\n".join(sections)+"\n"
     check(not re.search(r"!\[.*?\]\(<?https?://|<img",md,re.I),"禁止外链图片")
     for suffix,content in [(".report.json",json.dumps(report,ensure_ascii=False,indent=2)),(".sections.md",md)]:

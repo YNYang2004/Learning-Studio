@@ -19,6 +19,34 @@ class Review(unittest.TestCase):
     def tearDown(self):
         plt.close('all')
 
+    def test_supported_networks(self):
+        from propose_circuit import tasks,canonical
+        cases=list(tasks())
+        self.assertEqual(len(cases),6)
+        for topic,parts,joins in cases:
+            with self.subTest(topic=topic):
+                circuit(parts,joins,context=topic)
+                self.assertEqual(canonical(joins),canonical([g[::-1] for g in joins[::-1]]))
+
+    @patch('propose_circuit.propose')
+    def test_bad_generation_never_repaired(self,model):
+        from propose_circuit import generate,tasks
+        topic,parts,joins=next(tasks())
+        model.return_value={'joins':[['Vi','Vo']],'caption':'测试'}
+        with self.assertRaisesRegex(ValueError,'连接不符'):
+            generate(topic,parts,joins,{})
+        model.assert_called_once_with(topic,parts)
+
+    def test_classification(self):
+        from benchmark_vision import diagnosis_ok
+        issue=dict(code='SHORT',location='反相端',description='垂直导线直接接地',suggestion='移除多余导线')
+        result=dict(verdict='fail',issues=[issue])
+        self.assertTrue(diagnosis_ok(result,'short'))
+        self.assertFalse(diagnosis_ok(result,'text'))
+        result['issues'].append(dict(issue,location='输出端'))
+        self.assertFalse(diagnosis_ok(result,'short'))
+        self.assertFalse(diagnosis_ok(dict(verdict='uncertain',issues=[]),'normal'))
+
     def test_topology(self):
         for inv in (True,False):
             circuit(**amplifier(inv))
