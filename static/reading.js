@@ -90,7 +90,32 @@ library.id='library'
 library.innerHTML='<form method="dialog"><button style="float:right">关闭</button></form><h2>学习中心</h2><input type="search" placeholder="搜索当前目录的课文、笔记和问答" aria-label="搜索学习资料"><select aria-label="内容范围"><option>全部课程</option><option>待回答</option><option>待确认</option><option>已理解</option><option>笔记</option></select><p></p><div></div>'
 document.body.append(library)
 async function openLibrary(){
- const {lessons}=await api('library')
+ const data=await api('library')
+ const {lessons}=data
+ const understood=Object.fromEntries(Object.entries(data.understood||{}).map(([k,v])=>[k,new Set(v)]))
+ // Seamlessly migrate any legacy localStorage understood flags into the course folder.
+ const migrate=[]
+ try{
+  for(const lesson of lessons){
+   for(const r of lesson.records){
+    if(r.kind!=='Q')continue
+    const legacyKey='ls.understood.'+JSON.stringify([doc.workspace,lesson.name,r.id])
+    if(localStorage.getItem(legacyKey)){
+     if(!understood[lesson.name])understood[lesson.name]=new Set()
+     if(!understood[lesson.name].has(r.id)){
+      understood[lesson.name].add(r.id)
+      migrate.push({name:lesson.name,id:r.id})
+     }
+     localStorage.removeItem(legacyKey)
+    }
+   }
+  }
+ }catch{}
+ if(migrate.length){
+  api('understood',{items:migrate}).then(res=>{
+   if(doc){doc.understood=res.understood;doc.badges=res.badges;if(typeof updateNavBadges==='function')updateNavBadges()}
+  }).catch(()=>{})
+ }
  const search=library.querySelector('input'),filter=library.querySelector('select'),results=library.querySelector('div')
  function list(){
   results.replaceChildren()
@@ -129,16 +154,26 @@ async function openLibrary(){
     }
    }
    for(const r of lesson.records){
-    const key='ls.understood.'+JSON.stringify([doc.workspace,name,r.id])
     const answered=lesson.records.some(a=>a.kind==='A'&&a.parent===r.id)
-    const status=r.kind==='N'?4:r.kind==='Q'?(localStorage.getItem(key)?3:answered?2:1):0
+    const done=!!understood[name]?.has(r.id)
+    const status=r.kind==='N'?4:r.kind==='Q'?(done?3:answered?2:1):0
     if(mode?status!==mode:!q)continue
     if(!(r.text+' '+(r.anchor||'')).toLowerCase().includes(q))continue
     const item=row(name+' · '+(status?filter.options[status].text:'回答')+' · '+r.text.slice(0,110),r)
-    if(r.kind==='Q')button(status===3?'重新学习':'已理解',()=>{
-     if(status===3)localStorage.removeItem(key)
-     else localStorage.setItem(key,'1')
+    if(r.kind==='Q')button(status===3?'重新学习':'已理解',async()=>{
+     const nextVal=status!==3
+     if(!understood[name])understood[name]=new Set()
+     if(nextVal)understood[name].add(r.id)
+     else understood[name].delete(r.id)
      list()
+     try{
+      const res=await api('understood',{name,id:r.id,value:nextVal})
+      if(doc){doc.understood=res.understood;doc.badges=res.badges;if(typeof updateNavBadges==='function')updateNavBadges()}
+     }catch{
+      if(nextVal)understood[name].delete(r.id)
+      else understood[name].add(r.id)
+      list()
+     }
     },item)
    }
   }

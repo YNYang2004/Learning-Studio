@@ -205,6 +205,114 @@ def run_batch2_tests():
     print('Batch 2 upgrades PASS')
 
 
+def run_batch3_tests():
+    from urllib.parse import quote
+    from PIL import Image
+    from tools import check_privacy
+
+    assert check_privacy.private('.learning-progress.json')
+    assert check_privacy.private('sub/.learning-progress.json')
+
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        old_root = studio.root
+        studio.root = root
+        studio.statefile = root / 'reading.json'
+
+        course_a = root / 'CourseA'
+        course_b = root / 'CourseB'
+        (course_a / 'images').mkdir(parents=True)
+        (course_b / 'images').mkdir(parents=True)
+        Image.new('RGB', (16, 16), (0, 120, 100)).save(course_a / 'images' / 'a.png')
+        Image.new('RGB', (16, 16), (180, 60, 20)).save(course_b / 'images' / 'b.png')
+
+        (course_a / '00-课程地图与进度.md').write_text('# 课程A地图\n\n路线概览', encoding='utf8')
+        (course_a / '01-opamp.md').write_text('# 反相放大器\n\n![A图](images/a.png)\n', encoding='utf8')
+        (course_b / '01-bjt.md').write_text('# 共射放大器\n\n![B图](images/b.png)\n', encoding='utf8')
+
+        studio.courses = course_a
+        studio.remember('01-opamp.md')
+        q1 = studio.append('01-opamp.md', studio.read('01-opamp.md', course_a)['rev'], 'Q', '虚短为什么不能接地？', '反相放大器', folder=course_a)
+        studio.append('01-opamp.md', studio.read('01-opamp.md', course_a)['rev'], 'A', '接地会破坏负反馈。', '反相放大器', q1, folder=course_a)
+        studio.append('01-opamp.md', studio.read('01-opamp.md', course_a)['rev'], 'Q', '输入阻抗是多少？', '反相放大器', folder=course_a)
+
+        studio.courses = course_b
+        studio.remember('01-bjt.md')
+
+        srv = make_server('127.0.0.1', 0, studio.app)
+        studio.port = srv.server_port
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            origin = f'http://127.0.0.1:{studio.port}'
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path=pdf_export.find_browser())
+                ctx = browser.new_context()
+                tab_a = ctx.new_page()
+                tab_b = ctx.new_page()
+                tab_a.set_default_timeout(5000)
+                tab_b.set_default_timeout(5000)
+                errors = []
+                tab_a.on('pageerror', lambda e: errors.append('A:' + str(e)))
+                tab_b.on('pageerror', lambda e: errors.append('B:' + str(e)))
+
+                # Open CourseA in Tab A and CourseB in Tab B simultaneously (global studio.courses is CourseB)
+                tab_a.goto(f'{origin}/?folder={quote(str(course_a))}')
+                tab_a.wait_for_function("doc && doc.name === '01-opamp.md' && !restoring")
+                tab_b.goto(f'{origin}/?folder={quote(str(course_b))}')
+                tab_b.wait_for_function("doc && doc.name === '01-bjt.md' && !restoring")
+
+                # Verify both tabs load their own course assets cleanly via ?ws=
+                assert tab_a.locator('#book img').first.evaluate('i => i.complete && i.naturalWidth === 16')
+                assert tab_b.locator('#book img').first.evaluate('i => i.complete && i.naturalWidth === 16')
+
+                # Verify sidebar ordering (00- map first) and badges on Tab A
+                nav_lessons = tab_a.locator('nav button.nav-lesson')
+                assert nav_lessons.nth(0).get_attribute('data-lesson') == '00-课程地图与进度.md'
+                assert nav_lessons.nth(0).locator('.badge-map').inner_text() == '地图'
+                assert nav_lessons.nth(1).locator('.badge-q').inner_text() == '待答 1'
+                assert nav_lessons.nth(1).locator('.badge-a').inner_text() == '待确认 1'
+
+                # Mark answered Q1 as understood -> persists to course_a/.learning-progress.json and updates badge
+                tab_a.get_by_text('学习中心 · 搜索').click()
+                tab_a.locator('#library select').select_option(index=2)
+                with tab_a.expect_response(lambda r: r.url.endswith('/api') and '"understood"' in (r.request.post_data or '')):
+                    tab_a.locator('#library>div button').filter(has_text='已理解').click()
+                tab_a.keyboard.press('Escape')
+                prog_path = course_a / '.learning-progress.json'
+                assert prog_path.is_file()
+                prog_data = json.loads(prog_path.read_text(encoding='utf8'))
+                assert q1 in prog_data['understood']['01-opamp.md']
+                assert nav_lessons.nth(1).locator('.badge-a').count() == 0
+                assert nav_lessons.nth(1).locator('.badge-q').inner_text() == '待答 1'
+
+                # Clear browser localStorage and reload Tab A -> understood state survives from disk!
+                tab_a.evaluate('localStorage.clear()')
+                tab_a.reload()
+                tab_a.wait_for_function("doc && doc.name === '01-opamp.md' && !restoring")
+                assert tab_a.locator('nav button.nav-lesson').nth(1).locator('.badge-a').count() == 0
+
+                # Concurrent independent writes in Tab A (CourseA) and Tab B (CourseB)
+                tab_a.locator('#newThought').click()
+                tab_a.locator('#draft').fill('来自标签A的新疑问')
+                tab_a.get_by_text('保存提问').click()
+                tab_a.locator('nav button.nav-lesson').nth(1).locator('.badge-q').filter(has_text='待答 2').wait_for()
+
+                tab_b.locator('#newThought').click()
+                tab_b.locator('#draft').fill('来自标签B的笔记')
+                tab_b.get_by_text('记笔记').click()
+                tab_b.locator('.entry').wait_for()
+
+                assert any(r['text'] == '来自标签A的新疑问' for r in studio.read('01-opamp.md', course_a)['records'])
+                assert any(r['text'] == '来自标签B的笔记' for r in studio.read('01-bjt.md', course_b)['records'])
+                assert not errors, errors
+                browser.close()
+        finally:
+            srv.shutdown()
+            studio.root = old_root
+    print('Batch 3 upgrades PASS')
+
+
 if __name__ == '__main__':
     run_batch1_tests()
     run_batch2_tests()
+    run_batch3_tests()

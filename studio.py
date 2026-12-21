@@ -89,16 +89,17 @@ def load_state():
         if isinstance(data,dict) and isinstance(data.get('shelves'),dict):return data
     except (OSError,ValueError):pass
     return {'shelves':{}}
-def remember(name=None,position=None):
+def remember(name=None,position=None,folder=None,touch_global=True):
+    ws=folder or courses
     data=load_state()
-    data['folder']=str(courses)
-    shelf=data['shelves'].setdefault(str(courses),{})
+    if touch_global:data['folder']=str(ws)
+    shelf=data['shelves'].setdefault(str(ws),{})
     if name:
         shelf['last']=name
         if position is not None:shelf.setdefault('positions',{})[name]=position
     if position is None:
         shelf['opened']=int(time.time())
-        touch_course(data,str(courses))
+        if touch_global:touch_course(data,str(ws))
     write_state(data)
 
 def course_lists(data):
@@ -116,14 +117,15 @@ def touch_course(data,path):
         recent.insert(0,path)
     del recent[5:]
 
-def home_data(data):
+def home_data(data,current_ws=None):
     pins,recent=course_lists(data)
+    cur=str(current_ws or courses)
     def describe(path):
         shelf=data['shelves'].get(path,{})
         return dict(path=path,title=Path(path).name or path,last=shelf.get('last'),
                     opened=shelf.get('opened'),visited=len(shelf.get('positions',{})),
                     pinned=any(Path(p)==Path(path) for p in pins))
-    return dict(current=describe(str(courses)),pinned=list(map(describe,pins)),
+    return dict(current=describe(cur),pinned=list(map(describe,pins)),
                 recent=list(map(describe,recent)))
 
 def write_state(data):
@@ -140,18 +142,65 @@ def resume_folder():
             courses=validate_folder(last)
             if not files():courses=prev
     except (OSError,ValueError,TypeError):courses=prev
-def files():
-    return sorted(p.relative_to(courses).as_posix() for p in courses.rglob('*.md') if p.resolve()==p and p.is_file())
-def locate(name):
-    if name not in files():raise ValueError('课程不存在')
-    return courses/name
+def progress_file(folder):
+    f=(folder/'.learning-progress.json')
+    if f.resolve()!=f:raise ValueError('进度文件路径不能经过链接')
+    return f
+def load_progress(folder):
+    try:
+        f=progress_file(folder)
+        if f.exists():
+            data=json.loads(f.read_text(encoding='utf8'))
+            if isinstance(data,dict) and isinstance(data.get('understood'),dict):
+                clean={str(k):list(dict.fromkeys(str(x) for x in v)) for k,v in data['understood'].items() if isinstance(v,list)}
+                return {'understood':clean}
+    except (OSError,ValueError):pass
+    return {'understood':{}}
+def save_progress(folder,data):
+    f=progress_file(folder)
+    tmp=f.with_name(uuid.uuid4().hex+'.tmp')
+    try:
+        tmp.write_text(json.dumps(data,ensure_ascii=False,indent=2),encoding='utf8')
+        tmp.replace(f)
+    finally:
+        tmp.unlink(missing_ok=True)
+def lesson_badges(folder=None):
+    ws=folder or courses
+    understood=load_progress(ws)['understood']
+    out={}
+    for name in files(ws):
+        try:rows=parse_lesson(name,(ws/name).read_bytes())['records']
+        except (OSError,ValueError):continue
+        answered={r['parent'] for r in rows if r['kind']=='A'}
+        done=set(understood.get(name,[]))
+        unanswered=sum(1 for r in rows if r['kind']=='Q' and r['id'] not in answered)
+        pending=sum(1 for r in rows if r['kind']=='Q' and r['id'] in answered and r['id'] not in done)
+        out[name]=dict(unanswered=unanswered,pending=pending)
+    return out
+def resolve_workspace(raw=None):
+    if not raw:return courses
+    target=validate_folder(raw)
+    if target==courses:return courses
+    data=load_state()
+    pins,recent=course_lists(data)
+    known={Path(p) for p in [*pins,*recent,*data.get('shelves',{}),data.get('folder') or ''] if p}
+    allowed_courses=(root/'courses').resolve()
+    if target in known or target.is_relative_to(allowed_courses):return target
+    raise ValueError('未打开的课程目录，请从首页重新选择')
+def files(folder=None):
+    ws=folder or courses
+    return sorted(p.relative_to(ws).as_posix() for p in ws.rglob('*.md') if p.resolve()==p and p.is_file())
+def locate(name,folder=None):
+    ws=folder or courses
+    if name not in files(ws):raise ValueError('课程不存在')
+    return ws/name
 def digest(raw):return hashlib.sha256(raw).hexdigest()
 sep='\n<!-- Learning Studio records -->\n'
 def partition_records(raw):
     m=re.search(rb'\r?\n<!-- Learning Studio records -->\r?\n',raw)
     return (raw[:m.start()],m.group(),raw[m.end():]) if m else (raw,b'',b'')
-def read(name):
-    return parse_lesson(name,locate(name).read_bytes())
+def read(name,folder=None):
+    return parse_lesson(name,locate(name,folder).read_bytes())
 def parse_lesson(name,raw):
     body,_,tail=raw.decode('utf8').replace('\r\n','\n').partition(sep)
     records=[]
@@ -162,8 +211,8 @@ def parse_lesson(name,raw):
         meta['text']='\n'.join(x[2:] for x in content.split('\n'))
         records.append(meta)
     return dict(body=body,rev=digest(raw),records=records,name=name)
-def save(name,rev,raw):
-    p=locate(name)
+def save(name,rev,raw,folder=None):
+    p=locate(name,folder)
     prev=p.read_bytes()
     if digest(prev)!=rev:raise ValueError('文件已变化，请保留草稿并重新加载')
     hist=p.parent/'.learning-history'/digest(name.encode())
@@ -174,12 +223,12 @@ def save(name,rev,raw):
     tmp.write_bytes(raw)
     if p.read_bytes()!=prev:raise ValueError('文件已变化')
     tmp.replace(p)
-def append(name,rev,kind,text,anchor='',parent='',state=None,source=None):
+def append(name,rev,kind,text,anchor='',parent='',state=None,source=None,folder=None):
     titles={'Q':'原始提问','A':'AI 回答','N':'个人笔记'}
     if not text.strip():raise ValueError('内容为空')
     with lock:
-        p=locate(name)
-        data=read(name)
+        p=locate(name,folder)
+        data=read(name,folder)
         if kind=='A' and not any(r['id']==parent and r['kind']=='Q' for r in data['records']):raise ValueError('问题编号无效')
         key=uuid.uuid4().hex[:12]
         meta=dict(source=source,id=key,kind=kind,anchor=anchor,parent=parent,state=state,time=time.strftime('%Y-%m-%d %H:%M'))
@@ -188,15 +237,15 @@ def append(name,rev,kind,text,anchor='',parent='',state=None,source=None):
         if not partition_records(raw)[1]:raw+=(sep+'\n## 学习记录\n').encode()
         quote='\n'.join('> '+x for x in text.split('\n'))
         raw+=f'\n<!-- LS:{header} -->\n**{titles[kind]} · {key}**\n{quote}\n<!-- /LS -->\n'.encode()
-        save(name,rev,raw)
+        save(name,rev,raw,folder)
         return key
-def delete_record(name,rev,key):
+def delete_record(name,rev,key,folder=None):
     import json
-    data=read(name)
+    data=read(name,folder)
     ids={key}
     for row in data['records']:
         if row['parent'] in ids:ids.add(row['id'])
-    raw=locate(name).read_bytes()
+    raw=locate(name,folder).read_bytes()
     body,mark,tail=partition_records(raw)
     removed=set()
     def drop(match):
@@ -206,7 +255,7 @@ def delete_record(name,rev,key):
         return b''
     tail=re.sub(rb'(?ms)^<!-- LS:(.*?) -->\r?\n.*?^<!-- /LS -->\r?\n?',drop,tail)
     if removed!=ids:raise ValueError('记录结构有变化，请重新打开')
-    save(name,rev,body+mark+tail)
+    save(name,rev,body+mark+tail,folder)
 
 port=ports.get("reader")
 @app.before_request
@@ -217,10 +266,13 @@ def local():
 def index():return app.send_static_file('index.html')
 @app.get('/asset/<path:name>')
 def asset(name):
-    p=(courses/name).resolve()
+    with lock:
+        try:ws=resolve_workspace(request.args.get('ws'))
+        except (OSError,ValueError):abort(404)
+    p=(ws/name).resolve()
     ext=p.suffix.lower()
-    if not p.is_relative_to(courses) or ext not in ['.png','.jpg','.jpeg','.webp','.html','.json','.gif','.svg']:abort(404)
-    r=send_from_directory(courses,name)
+    if not p.is_relative_to(ws) or ext not in ['.png','.jpg','.jpeg','.webp','.html','.json','.gif','.svg']:abort(404)
+    r=send_from_directory(ws,name)
     if ext=='.svg':
         r.headers['Content-Security-Policy']="sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
     else:
@@ -231,8 +283,8 @@ def import_pdf():
     from mobile import ingest
     try:
         with lock:
-            if request.form['workspace']!=str(courses):raise ValueError('学习目录已更换')
-            return jsonify(ingest(locate(request.form['name']),request.files['pdf'].read(),request.form.get('key','').strip()))
+            ws=resolve_workspace(request.form.get('workspace'))
+            return jsonify(ingest(locate(request.form['name'],ws),request.files['pdf'].read(),request.form.get('key','').strip()))
     except Exception as e:return jsonify(error=str(e)),400
 
 @app.post('/api')
@@ -242,7 +294,9 @@ def api():
     try:
         op=d['op']
         if op=='templates':
-            with lock:return jsonify(templates.handle(courses,statefile,d))
+            with lock:
+                ws=resolve_workspace(d.get('workspace'))
+                return jsonify(templates.handle(ws,statefile,d))
         if op=='config':return jsonify(model=ports.get('model'),reader=port)
         if op in ('testModel','saveModel'):
             if ports.number(d['value'])==port:raise ValueError('不能使用当前阅读器端口')
@@ -271,12 +325,16 @@ def api():
                 if not chosen:return jsonify(cancel=True)
             with lock:
                 data=load_state()
-                if op=='home':return jsonify(home_data(data))
-                if d.get('workspace') and d['workspace']!=str(courses):
-                    raise ValueError('学习目录已切换，请刷新页面')
+                cur_ws=None
+                if d.get('workspace'):
+                    try:cur_ws=resolve_workspace(d.get('workspace'))
+                    except (OSError,ValueError):cur_ws=None
+                if op=='home':return jsonify(home_data(data,cur_ws))
                 pins,recent=course_lists(data)
                 path=d.get('path')
-                if op!='choose' and path not in [*pins,*recent,str(courses)]:
+                allowed_paths=[*pins,*recent,str(courses)]
+                if cur_ws:allowed_paths.append(str(cur_ws))
+                if op!='choose' and path not in allowed_paths:
                     raise ValueError('课程目录记录已变化，请重新打开首页')
                 if op in ('pinCourse','forgetCourse'):
                     pins[:]=[p for p in pins if Path(p)!=Path(path)]
@@ -285,7 +343,7 @@ def api():
                         if d.get('pin') is True:pins.insert(0,path)
                         else:touch_course(data,path)
                     write_state(data)
-                    return jsonify(home_data(data))
+                    return jsonify(home_data(data,cur_ws))
                 try:target=validate_folder(chosen or path)
                 except OSError:raise ValueError('目录不可用，请检查磁盘或重新选择文件夹')
                 previous=courses
@@ -296,7 +354,7 @@ def api():
                 except Exception:
                     courses=previous
                     raise
-                return jsonify(reload=True)
+                return jsonify(reload=True,folder=str(courses))
         n=d.get('name')
 
         if op=='ask':
@@ -306,8 +364,8 @@ def api():
             if d.get('withImages'):
                 import base64
                 with lock:
-                    if d.get('workspace')!=str(courses):raise ValueError('学习目录已切换')
-                    lesson=locate(n)
+                    ws=resolve_workspace(d.get('workspace'))
+                    lesson=locate(n,ws)
                     images=re.findall(r'!\[[^\]\n]*\]\((images/[0-9a-f]{32}\.png)\)',d['text'])
                     if not 1<=len(images)<=4:raise ValueError('请粘贴 1 至 4 张截图')
                     content=[dict(type='text',text=msg)]
@@ -322,41 +380,61 @@ def api():
             return jsonify(answer=resp.json()['choices'][0]['message']['content'])
         if op=='revealCourse':
             with lock:
-                target=courses
-                if d.get('workspace')!=str(target) or validate_folder(target)!=target:
-                    raise ValueError('学习目录已变化，请刷新后重试')
+                target=resolve_workspace(d.get('workspace'))
             explorer_window.reveal(target)
             return jsonify(ok=True)
         with lock:
-            if d.get('workspace') and d['workspace']!=str(courses):raise ValueError('已切换目录，旧页面请刷新')
             if op!='read' and not d.get('workspace'):raise ValueError('缺少目录标识')
+            ws=resolve_workspace(d.get('workspace'))
             if op=='read':
-                names=files()
+                names=files(ws)
                 if not names:raise ValueError('当前文件夹没有课程，请打开文件夹')
-                shelf=load_state()['shelves'].get(str(courses),{})
+                shelf=load_state()['shelves'].get(str(ws),{})
                 if not n:n=shelf.get('last') if shelf.get('last') in names else names[0]
-                data=read(n)
-                remember(n)
-                return jsonify(**data,files=names,workspace=str(courses),position=shelf.get('positions',{}).get(n))
+                data=read(n,ws)
+                remember(n,folder=ws,touch_global=(ws==courses))
+                return jsonify(**data,files=names,workspace=str(ws),position=shelf.get('positions',{}).get(n),
+                               understood=load_progress(ws)['understood'],badges=lesson_badges(ws))
             if op=='library':
                 lessons=[]
-                for name in files():
-                    data=parse_lesson(name,(courses/name).read_bytes())
+                for name in files(ws):
+                    data=parse_lesson(name,(ws/name).read_bytes())
                     lessons.append(dict(name=name,body=data['body'],records=data['records']))
-                return jsonify(lessons=lessons)
+                return jsonify(lessons=lessons,understood=load_progress(ws)['understood'],badges=lesson_badges(ws))
+            if op=='understood':
+                prog=load_progress(ws)
+                items=d.get('items')
+                if isinstance(items,list):
+                    for it in items:
+                        lname,rid=str(it.get('name','')),str(it.get('id',''))
+                        if lname in files(ws) and rid:
+                            arr=prog['understood'].setdefault(lname,[])
+                            if rid not in arr:arr.append(rid)
+                else:
+                    locate(n,ws)
+                    rid=str(d.get('id',''))
+                    if not rid:raise ValueError('缺少记录编号')
+                    arr=prog['understood'].setdefault(n,[])
+                    if d.get('value'):
+                        if rid not in arr:arr.append(rid)
+                    else:
+                        prog['understood'][n]=[x for x in arr if x!=rid]
+                        if not prog['understood'][n]:del prog['understood'][n]
+                save_progress(ws,prog)
+                return jsonify(understood=prog['understood'],badges=lesson_badges(ws))
             if op=='position':
-                if d.get('workspace')!=str(courses) or not n:raise ValueError('目录已切换')
+                if not n:raise ValueError('缺少课文名称')
                 if len(json.dumps(d['position']))>50000:raise ValueError('位置数据过长')
-                locate(n)
-                remember(n,d['position'])
+                locate(n,ws)
+                remember(n,d['position'],folder=ws,touch_global=False)
                 return jsonify(ok=True)
-            n=n or files()[0]
-            p=locate(n)
+            n=n or files(ws)[0]
+            p=locate(n,ws)
             if op in ('center','createTask','modifyTask'):
-                doc=read(n)
+                doc=read(n,ws)
                 if doc['rev']!=d['rev']:raise ValueError('请先刷新最新课文')
                 if op=='center':return jsonify(**coop.items(p,doc),project=str(root),folder=str(p.parent),python=sys.executable)
-                pos=load_state()['shelves'].get(str(courses),{}).get('positions',{}).get(n)
+                pos=load_state()['shelves'].get(str(ws),{}).get('positions',{}).get(n)
                 if op=='modifyTask':
                     f=coop.taskfile(p.parent,d['key'])
                     t=coop.load(f)
@@ -366,8 +444,8 @@ def api():
                     else:t['instructions']=d['instructions']
                     coop.write(f,t)
                     return jsonify(t)
-                return jsonify(coop.create(p,doc,d,pos,templates.bound(courses)))
-            if op=='revision':return jsonify(rev=digest(p.read_bytes()),files=files())
+                return jsonify(coop.create(p,doc,d,pos,templates.bound(ws)))
+            if op=='revision':return jsonify(rev=digest(p.read_bytes()),files=files(ws))
             if op=='versions':
                 hist=p.parent/'.learning-history'/digest(n.encode())
                 if hist.resolve()!=hist:raise ValueError('历史路径无效')
@@ -380,14 +458,14 @@ def api():
                 import io
                 from flask import send_file
                 from pdf_export import make_pdf
-                doc=read(n)
+                doc=read(n,ws)
                 if doc['rev']!=d['rev']:raise ValueError('文件已更新，请刷新后导出')
-                pdf=make_pdf(courses,Path(app.static_folder),doc,d['opened'])
+                pdf=make_pdf(ws,Path(app.static_folder),doc,d['opened'])
                 from mobile import archive
-                pos=load_state()['shelves'].get(str(courses),{}).get('positions',{}).get(n)
+                pos=load_state()['shelves'].get(str(ws),{}).get('positions',{}).get(n)
                 pdf=archive(p,doc,pdf,d['opened'],pos)
                 return send_file(io.BytesIO(pdf),mimetype='application/pdf',as_attachment=True,download_name=p.stem+'.pdf')
-            if op=='delete':delete_record(n,d['rev'],d['id'])
+            if op=='delete':delete_record(n,d['rev'],d['id'],ws)
             if op in ('preview','undo'):
                 old=d['previous']
                 if not re.fullmatch('[0-9a-f]{64}',old):raise ValueError('历史编号无效')
@@ -396,12 +474,12 @@ def api():
                 raw=backup.read_bytes()
                 if digest(raw)!=old:raise ValueError('历史文件不完整')
                 if op=='preview':return jsonify(text=raw.decode('utf8'))
-                save(n,d['rev'],raw)
+                save(n,d['rev'],raw,ws)
             if op=='edit':
                 raw=p.read_bytes();_,mark,tail=partition_records(raw)
                 if '<!-- Learning Studio records -->' in d['body']:raise ValueError('保留标记不可写入')
-                save(n,d['rev'],d['body'].encode()+mark+tail)
-            if op=='add':append(n,d['rev'],d['kind'],d['text'],d['anchor'],d['parent'],d.get('state'),d.get('source'))
+                save(n,d['rev'],d['body'].encode()+mark+tail,ws)
+            if op=='add':append(n,d['rev'],d['kind'],d['text'],d['anchor'],d['parent'],d.get('state'),d.get('source'),ws)
             if op=='paste':
                 import base64,io
                 from PIL import Image
@@ -412,7 +490,8 @@ def api():
                 f.parent.mkdir(exist_ok=True)
                 im.save(f)
                 return jsonify(link='![截图](images/'+f.name+')')
-            return jsonify(**read(n),files=files(),workspace=str(courses))
+            return jsonify(**read(n,ws),files=files(ws),workspace=str(ws),
+                           understood=load_progress(ws)['understood'],badges=lesson_badges(ws))
     except Exception as e:return jsonify(error=str(e)),400
 def inbox():
     for n in files():

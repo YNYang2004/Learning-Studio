@@ -9,7 +9,7 @@ def git(*args):
 def private(path):
     parts = path.casefold().split('/')
     return (set(parts) & {'courses', '.learning-history', '.learning-tasks', 'exports'}
-            or parts[-1] in {'reading.json', 'lesson.snapshot', 'returned.pdf', 'review.json', '.env'}
+            or parts[-1] in {'reading.json', 'lesson.snapshot', 'returned.pdf', 'review.json', '.env', '.learning-progress.json'}
             or parts[-1].startswith('.env.')
             or re.fullmatch(r'[0-9a-f]{32}\.(png|jpe?g|webp)', parts[-1]))
 

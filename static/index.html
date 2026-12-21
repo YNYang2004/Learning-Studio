@@ -26,11 +26,12 @@ button,select,textarea{font:inherit;color:inherit;border:1px solid #d5e2e0;borde
 const el=id=>document.getElementById(id)
 for(let id of ['nav','side','book','quote','draft','reply','historyList','depth','actions','pop','paper'])window[id]=el(id)
 let doc,anchor='',parentID='',state=null,selected='',editing=false
+const tabWorkspace=new URLSearchParams(location.search).get('folder')||''
 async function api(op,args={}){
- let r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,workspace:doc?.workspace,name:doc?.name,rev:doc?.rev,...args})})
+ let r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,workspace:doc?.workspace||tabWorkspace||undefined,name:doc?.name,rev:doc?.rev,...args})})
  let data=await r.json();if(data.error){alert(data.error);throw Error(data.error)}return data
 }
-async function choose(){if(editing||draft.querySelector('.uploading')||(draft.value&&!saveDraft()))return alert('请先完成编辑或保存草稿');await bookmark();let r=await api('choose');if(r.reload)location.replace('/')}
+async function choose(){if(editing||draft.querySelector('.uploading')||(draft.value&&!saveDraft()))return alert('请先完成编辑或保存草稿');await bookmark();let r=await api('choose');if(r.reload)location.replace('/?folder='+encodeURIComponent(r.folder||''))}
 function button(label,fn,node){let b=document.createElement('button');b.textContent=label;b.onclick=fn;node.append(b);return b}
 
 let source=null,selectionBlock=null
@@ -83,7 +84,10 @@ document.onmouseup=e=>{if(pop.contains(e.target)||e.target.closest("#tipCard,.ti
  pendingSlices=captureSlices(getSelection().getRangeAt(0))
  selectionBlock=(start.nodeType===1?start:start.parentElement)?.closest('section')
  pop.style.left=Math.min(e.clientX,innerWidth-290)+'px';pop.style.top=Math.min(e.clientY+8,innerHeight-70)+'px';pop.hidden=false}}
-function asset(path){return '/asset/'+doc.name.split('/').slice(0,-1).concat(path).join('/')}
+function asset(path){
+ const base='/asset/'+doc.name.split('/').slice(0,-1).concat(path).join('/')
+ return doc?.workspace&&doc.workspace!=='pdf'?base+'?ws='+encodeURIComponent(doc.workspace):base
+}
 function protectMath(text){
  const math=[]
  const md=text.replace(/(^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\2[ \t]*(?=\n|$)|`[^`\n]+`|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+(?<!\s)\$/g,m=>{
@@ -197,11 +201,35 @@ async function redrawLesson(){
  await Promise.all([...book.querySelectorAll('img')].map(img=>img.decode().catch(()=>{})))
  if(current===doc)position.restore()
 }
+function isMapFile(f){return /^00[-_ ]|课程地图|course-map/i.test(f.split('/').pop())}
+function updateNavBadges(){
+ const badges=doc?.badges||{}
+ for(const btn of nav.querySelectorAll('button.nav-lesson')){
+  const f=btn.dataset.lesson
+  const wrap=btn.querySelector('.nav-badges')
+  if(!wrap)continue
+  wrap.replaceChildren()
+  if(isMapFile(f)){const m=document.createElement('span');m.className='badge-map';m.textContent='地图';wrap.append(m)}
+  const b=badges[f]
+  if(b?.unanswered){const q=document.createElement('span');q.className='badge-q';q.title='待答问题';q.textContent='待答 '+b.unanswered;wrap.append(q)}
+  if(b?.pending){const a=document.createElement('span');a.className='badge-a';a.title='待确认回答';a.textContent='待确认 '+b.pending;wrap.append(a)}
+  wrap.hidden=!wrap.childElementCount
+ }
+}
 function draw(preserve=false){
  const old=[...book.children]
  const frames=preserve?[...book.querySelectorAll('iframe')]:[]
  delete book.dataset.exercise;nav.innerHTML='<b>课程目录</b>';nav.title=doc.workspace;button('学习中心 · 搜索',openLibrary,nav);nav.append(preferences)
- for(let f of doc.files)button(f.replace('.md',''),()=>openDoc(f),nav)
+ const ordered=[...doc.files.filter(isMapFile),...doc.files.filter(f=>!isMapFile(f))]
+ for(let f of ordered){
+  const btn=button('',()=>openDoc(f),nav)
+  btn.className='nav-lesson'+(isMapFile(f)?' nav-map':'')+(f===doc.name?' nav-active':'')
+  btn.dataset.lesson=f
+  const title=document.createElement('span');title.className='nav-title';title.textContent=f.replace(/\.md$/i,'')
+  const wrap=document.createElement('span');wrap.className='nav-badges';wrap.hidden=true
+  btn.append(title,wrap)
+ }
+ updateNavBadges()
  nav.append(document.createElement('hr'))
  let pos=0
  for(let tok of marked.lexer(doc.body.replaceAll('\r\n','\n'))){
@@ -239,6 +267,7 @@ function refreshRecords(){
   mark.replaceWith(...mark.childNodes)
  }
  drawRecords()
+ updateNavBadges()
  side.scrollTop=top
 }
 function drawRecords(){

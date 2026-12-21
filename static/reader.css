@@ -65,3 +65,17 @@ body.night{color-scheme:dark;background:#132027;color:#dce8eb}
 }
 @media screen and (min-width:921px){.compactMenu{display:none}}
 @media print{#book{font-size:inherit!important;line-height:inherit!important;max-width:none!important}}
+nav button.nav-lesson{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;padding:5px 8px;border-radius:7px}
+nav button.nav-lesson .nav-title{flex:1;min-width:0;overflow-wrap:anywhere}
+nav button.nav-lesson.nav-active{background:#dff1ed;color:#0e4f4b;font-weight:600}
+nav button.nav-lesson.nav-map{border-left:3px solid #087b70;padding-left:7px}
+nav .nav-badges{display:flex;gap:4px;flex-shrink:0;align-items:center}
+nav .nav-badges span{font-size:11px;line-height:1.25;padding:2px 6px;border-radius:999px;white-space:nowrap;font-weight:600}
+nav .badge-map{background:#e1f1ee;color:#086e64}
+nav .badge-q{background:#fff0d6;color:#9a5b00}
+nav .badge-a{background:#dcf3ea;color:#0b6b5d}
+nav button.nav-lesson:hover .nav-badges span{opacity:.95}
+.night nav button.nav-lesson.nav-active{background:#23494a;color:#c9f4ec}
+.night nav .badge-map{background:#244849;color:#93e3d4}
+.night nav .badge-q{background:#523c1b;color:#ffd28a}
+.night nav .badge-a{background:#1d4a44;color:#8ee6d5}

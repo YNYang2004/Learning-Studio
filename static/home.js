@@ -18,7 +18,7 @@ async function enterCourse(item){
  if(doc&&item.path===doc.workspace){courseHome.close();return}
  // api() already displays the server's message. Keep this dialog open on failure.
  const result=await api('openCourse',{path:item.path}).catch(()=>null)
- if(result?.reload)location.replace('/')
+ if(result?.reload)location.replace('/?folder='+encodeURIComponent(result.folder||item.path))
 }
 function renderHome(data){
  const top=courseHome.scrollTop
@@ -62,6 +62,8 @@ function renderHome(data){
    const meta=add(row,'div','')
    if(item.opened)add(meta,'small',new Date(item.opened*1000).toLocaleDateString('zh-CN'))
    if(item.visited)add(meta,'small','读过 '+item.visited+' 篇')
+   const tabBtn=button('新标签',()=>window.open('/?folder='+encodeURIComponent(item.path),'_blank'),row)
+   tabBtn.title='在独立浏览器标签页打开该课程，与其他标签互不干扰'
    pin(item,row)
    if(!item.pinned){
     const remove=button('移除',async()=>renderHome(await api('forgetCourse',{path:item.path})),row)
@@ -107,10 +109,12 @@ function openNewCourse(){
  goalInput.placeholder='例如：已有大学物理电路基础，目标能独立读懂并设计常见运放信号调理电路。'
  goalLabel.append(goalInput);newCourseBox.append(goalLabel)
  const actionRow=document.createElement('div')
+ let createdFolder=''
  const createBtn=button('创建课程并生成提示词',async()=>{
   createBtn.disabled=true
   try{
    const r=await api('createCourse',{name:nameInput.value,location:locSelect.value,parent:parentInput.value,goal:goalInput.value})
+   createdFolder=r.folder
    resultArea.hidden=false
    const promptText=[
     '工程目录：'+r.project,
@@ -136,7 +140,7 @@ function openNewCourse(){
   try{await navigator.clipboard.writeText(promptBox.value);copyStatus.textContent='开课提示词已复制，请粘贴给文件型 Agent。'}
   catch{promptBox.select();copyStatus.textContent='已选中，请按 Ctrl+C 复制'}
  },resultActions).className='primary'
- button('进入课程',()=>{newCourseBox.close();location.replace('/')},resultActions)
+ button('进入课程',()=>{newCourseBox.close();location.replace('/?folder='+encodeURIComponent(createdFolder))},resultActions)
  resultArea.append(createdPath,promptBox,resultActions,copyStatus)
  newCourseBox.append(resultArea)
  newCourseBox.showModal()
