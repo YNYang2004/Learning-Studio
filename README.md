@@ -18,7 +18,71 @@ py -3.13 -m venv .venv
 
 The browser opens automatically at `http://127.0.0.1:19510`. Keep the terminal window open and press `Ctrl+C` to stop the server. Frontend assets are bundled in the repository, so npm is not required. If you launch by double-clicking `Start.cmd`, it invokes `C:\Python313\python.exe` by default; make sure dependencies are installed in that interpreter as well.
 
-## Try the Learning Workflow with the Demo
+## Start your first course
+
+This walkthrough uses **Analog Electronic Circuits** as a complete example, starting with ideal operational amplifiers and the inverting amplifier. It covers creating a course folder, generating an illustrated lesson, reading across depth levels with pinned schematics, highlighting text to ask questions, recording exercise answers, getting feedback through Agent Collaboration, and advancing to lesson two. Substitute your own subject, background, and goal to start any course without running the demo first.
+
+### 1. Create a course folder
+
+Each course lives in its own folder, either outside the repository or inside the private `courses/` directory, never inside the repository root or program folders. Leave the server running, open a second PowerShell window at the repository root, and run the following commands. The final two lines print the **project folder** and the **course folder** in order for the next step.
+
+```powershell
+$course = Join-Path $HOME 'Learning\AnalogCircuits'
+New-Item -ItemType Directory -Force -Path $course | Out-Null
+(Get-Location).Path
+$course
+```
+
+**Create or save at least one Markdown lesson before opening the folder in the reader.** The folder picker requires at least one `.md` file in the directory. If you already have lessons, skip to step 3.
+
+### 2. Generate lesson one: op-amp inverting amplifier
+
+**With a file-editing Agent** such as Codex, DSH, or Claude Code, open the repository root as your workspace. Paste the following request into the Agent chat and replace both placeholders with the paths printed in step 1. Launching the reader itself does not generate lessons.
+
+```text
+Project folder: <first path from step 1>
+My chosen course folder: <second path from step 1>
+Read AGENTS.md in the project folder first. Save all course material in my chosen course folder and do not write into other project directories.
+Teach me Analog Electronic Circuits in English. I know Ohm's law and Kirchhoff's laws from introductory physics, but I have not studied operational amplifiers or transistor amplifiers systematically.
+My goal is to read and design common op-amp signal-conditioning circuits, including spotting supply-rail clipping and input-impedance mismatch.
+First create 00-course-map.md with a staged roadmap, then write only lesson one as 01-inverting-amplifier.md covering virtual short, virtual open, and the inverting amplifier.
+Build intuition first using R1 = 10 kΩ, R2 = 100 kΩ, Vin = 0.2 V, and ±12 V rails; then use :::2 Standard derivation for the nodal current derivation and :::3 Deep dive for finite open-loop gain error and input resistance.
+Use tools/dual.py from the project folder to generate the inverting-amplifier schematic and an exercise circuit figure, embed them with relative links, and inspect the rendered PNGs according to teaching/review.md before finishing.
+End with one numerical exercise that includes a supply-rail clipping check, wait for my answer, and tell me the saved file paths.
+```
+
+After generation, verify that your course folder contains a structure like the following:
+
+```text
+AnalogCircuits/
+├── 00-course-map.md
+├── 01-inverting-amplifier.md
+└── images/
+    └── ...png
+```
+
+**With a chat-only AI or your own notes**, ask for the lesson in plain Markdown with equations and a small component-parameter table in place of figures. Save the file in the course folder as `01-inverting-amplifier.md` with UTF-8 encoding. In Notepad, set **Save as type** to **All files** so Windows does not append `.txt`.
+
+### 3. Open the lesson, switch depth, and inspect the schematic
+
+The reader interface currently uses Chinese labels. Return to `http://127.0.0.1:19510`, click **＋ 打开文件夹** (open folder) on Home, and choose `AnalogCircuits`. In the left sidebar (`课程目录`), open `01-inverting-amplifier`. While reading, **打开文件夹** next to **首页** (Home) switches courses and **在资源管理器中打开** opens the current folder in Windows File Explorer. To keep the course pinned on Home, open **首页** and click **固定** next to it.
+
+- **Switch reading depth**: Base paragraphs are always visible, while `:::2` and `:::3` blocks respond to the top depth menu (`速成` Quick / `标准` Standard / `深入` Deep) or **全部展开** (Expand all). Switching depth is purely local, calls no model, and does not alter the Markdown file.
+- **Pin and zoom schematics**: While following the inverting-node KCL derivation, click the inverting-amplifier schematic in the lesson to open the floating **对照图** window. Scroll to zoom, drag to trace pins and the feedback path, click **换边** to move the window to the other side so it does not cover equations, and press `Esc` to close it.
+
+### 4. Highlight to ask questions and record your exercise answer
+
+- **Ask on a passage**: Highlight the sentence explaining virtual short or why the inverting input stays near `0 V`, then click **提问 / 批注** in the popup. The right-hand **我的思考** composer automatically attaches the selected text as a quote. Enter a concrete question such as "If the inverting input is near 0 V, why can I not wire it directly to ground, and what happens to Vout if I do?" and click **保存提问**. A dashed underline appears under the passage; clicking it locates your question in the right panel, and clicking **回到原文** jumps back and highlights the source text. If you have configured a local OpenAI-compatible model, you can also use **快速解释** for a temporary explanation or **立即回答** to save an immediate reply.
+- **Record your exercise solution**: For the end-of-lesson problem—for example, given `R1 = 10 kΩ`, `R2 = 47 kΩ`, and `±12 V` rails, finding `Vout` at `Vin = 0.5 V` and `Vin = 3.0 V` and checking whether clipping occurs—you can record your work in three ways: click **＋ 新建思考** in the right panel and save your calculation with **记笔记**; hover over the exercise paragraph, click **编辑**, type your answer, and click **保存**; or click **导出 PDF** to write by hand on a tablet and archive it back with **导回批注**.
+
+### 5. Use Agent Collaboration for feedback and advance to lesson two
+
+- **Create a collaboration task**: After finishing the lesson and exercise, click the bottom shortcut **回答本课疑问** (Answer lesson questions) or **批改练习** (Grade exercises), or click **Agent 协作** in the top bar to open **Agent 协作中心**. Check your saved virtual-short question and exercise-answer note, pick `回答疑问` or `批改练习` in the action menu, add instructions in **补充说明** such as "Answer my virtual-short question first, then check both output voltages and my clipping judgment," and click **创建任务并复制指令**.
+- **Run the task in your Agent chat**: The reader never sends data automatically. Paste the copied prompt into your file-editing Agent. It directs the Agent to read `AGENTS.md`, run `studio.py --folder "<course folder>" task <task-id>` from the repository root to inspect your selected passages and notes, append replies via `answer`, and replace `task` with `done` once verified. With a chat-only AI, paste the relevant excerpt and your answer manually and save the feedback as a note.
+- **Reload, follow up, and mark understood**: Once the Agent writes back, a bottom banner warns that the file changed on disk (`磁盘上的课程已变化`). Save or copy any unfinished local edits first, then click **重新加载** (Reload). The Agent's reply appears nested under your original question in the right panel. Click **追问** on that thread to add follow-up questions such as "Since the inverting amplifier's input resistance equals R1, will a high-impedance sensor suffer voltage division?" When you understand an answer, open **学习中心 · 搜索** in the left sidebar, filter by **待确认**, and click **已理解**.
+- **Move to lesson two and resume later**: Click **我学完了，安排下一课** at the bottom of the lesson and enter instructions in **补充说明** such as "Update mastery in 00-course-map.md based on my lesson-one answers, then create 02-noninverting-amplifier.md covering the non-inverting amplifier, voltage follower, and input-impedance comparison while keeping existing lessons and notes intact." Click **创建任务并复制指令** and paste it to your Agent. Refresh the reader after completion to see lesson two in **课程目录**. On your next visit, click **继续学习** on Home to restore the last lesson and scroll position.
+
+## Optional demo
 
 1. On first launch, `examples/demo` is copied into the private directory `courses/demo`. If that folder already exists, it is skipped without overwriting any files.
 2. Open `01-inductor-current.md`, adjust the experiment parameters, and observe the current curve. Select any passage in the text to write a question or note.
@@ -26,6 +90,25 @@ The browser opens automatically at `http://127.0.0.1:19510`. Keep the terminal w
 4. To have an Agent answer questions in batch, open "Agent Collaboration", choose the items to share, and copy the generated task. You can also give an Agent the repository path, ask it to read `AGENTS.md` first, and specify your learning goal and save directory.
 
 Reading, note-taking, and PDF export require no language model. Instant answers require a local OpenAI-compatible server running separately. Only open trusted courseware, and avoid concurrent edits to the same lesson file.
+
+## Teaching templates
+
+To customize future lessons, open the template library on Home. Choose the built-in paper reading template, or use the AI wizard to copy an interview prompt into your own AI chat. Choose either a questionnaire first or a draft followed by questions. Review the result, then paste it back or import a UTF-8 Markdown file. Use a first line such as `# Analog electronic circuits` and one checklist item per line such as `- [ ] Verify the schematic, nodal current path, voltage gain, and supply-rail clipping before moving on`.
+
+Save the template, verify the current course path and bind it. The personal library is in `%LOCALAPPDATA%/Learning Studio/templates.json`. Each course gets its own `.learning-template.json` snapshot. Bind again to apply library changes. New Agent tasks include the snapshot. Instant answers do not use it. Review snapshots before sharing.
+
+## Reading and review
+
+Home lists up to five recent folders plus any pinned courses. Removing a shortcut keeps the files and reading position. Select a moved folder again to restore access.
+
+- Search lessons, questions, answers and notes from the course sidebar. Mark answers as understood or revisit them later.
+- Adjust type size, spacing, width and theme in reading settings. Drag a divider to resize a pane or double-click to reset it. Press Esc to exit focus mode.
+- Click a lesson image to pin it, scroll to zoom, drag to pan and double-click for full screen. Press Esc to close it.
+- Press Alt + Left to return after a jump. The last 40 jumps are kept until refresh.
+- Thought drafts autosave after two seconds of inactivity. Save lesson edits manually. Browser storage holds drafts, review status and reading preferences. Switching browsers or ports or clearing site data can make them unavailable.
+- Wait for screenshots to finish uploading. Immediate answers can send up to four pasted screenshots (8 MiB each) to a local vision model after confirmation.
+
+See the [lesson review guide](teaching/review.md) for Agent checks. Run `python -X utf8 test_figures.py` to test figure review.
 
 ## Project Structure and Privacy
 
@@ -39,7 +122,7 @@ Reading, note-taking, and PDF export require no language model. Instant answers 
 | `pdf_export.py`, `mobile.py` | PDF export and tablet annotation round-trip |
 | [Design](Design/) | Requirements, progress status, and [known limitations](Design/ISSUES.md) |
 
-**Before sharing any course folder, check personal records appended at the end of lessons, images, `.learning-history/`, `.learning-tasks/`, and `exports/`.** Keep personal materials inside `courses/` or outside the repository. External course folders can be opened via "Open Learning Folder". The public template directory is for development only. Save drafts before editing lesson text, and reload the page after external edits.
+**Before sharing any course folder, check personal records appended at the end of lessons, images, `.learning-history/`, `.learning-tasks/`, and `exports/`.** Keep personal materials inside `courses/` or outside the repository. External course folders can be opened via "Open Folder". The public template directory is for development only. Save drafts before editing lesson text, and reload the page after external edits.
 
 To list unanswered questions in an external course folder from the repository root, run:
 
@@ -79,27 +162,3 @@ After installing dependencies and Chrome, run the test scripts from the reposito
 ## License
 
 Original project code is licensed under [Apache License 2.0](LICENSE). Bundled third-party libraries [KaTeX](licenses/katex.txt), [Marked](licenses/marked.md), [Mermaid](licenses/mermaid.txt), and [DOMPurify](licenses/dompurify.txt) retain their respective licenses and copyright notices; DOMPurify is also available under Apache 2.0.
-
-## 课程首页
-
-普通启动先显示课程首页。点击“继续学习”恢复上次课文和阅读位置。使用 `--folder` 指定目录启动时直接阅读。阅读过程中可点顶部“首页”切换课程，点“返回阅读”回到当前页面。
-
-- 课程按文件夹区分。通过“打开学习文件夹”选择具体课题目录，同一目录重复打开会排到最近列表首位。
-- 最近打开最多显示 5 个未固定目录，固定课程单独保存，不占这 5 个位置。取消固定会将目录放回最近列表首位。
-- “移除”仅移除快捷入口，保留课文、批注和续读位置。目录移动后请重新选择。固定和最近列表保存在本机的 reading.json。旧版未保存打开时间，首次升级按上次目录和已有记录顺序初始化。
-
-## 阅读与复习
-
-在目录打开“学习中心 · 搜索”，查找当前学习文件夹的正文、提问、回答和笔记。已回答的问题仍处于待确认状态，你可以标为已理解，之后也可以重新学习。
-
-- 目录中的“阅读设置”可调整字号、行距、正文宽度和深浅配色。桌面上拖动目录或思考栏内侧的竖线调宽，双击恢复默认。也可聚焦竖线后按左右方向键。
-- 点击“专注”隐藏侧栏与多余工具，按 Esc 退出。窄屏通过“更多”展开工具。
-- 点击正文中的普通图片可固定对照，滚轮缩放，拖动查看细节，双击切换全屏。点击“换边”避免遮挡正文。Esc 优先关闭图片。
-- 从目录、搜索或批注跳转后，用“返回上处”或 Alt + 左方向键返回。当前标签页保留最近 40 次跳转，刷新后清空。
-- 停止输入两秒后自动保存思考草稿，换课和离开页面时也会尝试保存。刷新前请等待截图上传完成。正文编辑仍需手动保存。
-
-思考草稿（含引用和已上传截图的链接）、理解状态和阅读设置保存在本机浏览器的站点存储。清除数据、更换浏览器或端口后可能无法恢复。共用电脑请使用独立的浏览器配置。只有选择“立即回答”并确认后，才会将本次粘贴的截图随问题发给本机模型，最多四张，每张不超过 8 MiB。模型需要支持图片输入。
-
-## 教材审核
-
-参见[审核流程](teaching/review.md)。运行 `python -X utf8 test_figures.py` 验证电路绘图检查和整课图片复核。
