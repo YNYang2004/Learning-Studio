@@ -399,7 +399,7 @@ def run_batch4_tests():
                 page.goto(origin + '/')
                 page.wait_for_function("doc && doc.name === '01-rc.md' && !restoring")
 
-                page.get_by_role('button', name='批注审阅', exact=True).click()
+                page.locator('#side button').filter(has_text='批注审阅').click()
                 page.locator('#reviewBox').wait_for()
                 page.locator('.reviewPage img').first.wait_for()
                 assert page.locator('.reviewPage img').first.evaluate('i => i.complete && i.naturalWidth > 0')
@@ -413,7 +413,7 @@ def run_batch4_tests():
                 page.keyboard.press('Escape')
 
                 # Save selected pages as a note with preview link
-                page.get_by_role('button', name='批注审阅', exact=True).click()
+                page.locator('#side button').filter(has_text='批注审阅').click()
                 page.locator('#reviewBox').get_by_role('button', name='选中页转为笔记', exact=True).click()
                 page.locator('#toast').wait_for()
                 assert any(r['kind'] == 'N' and '平板批注摘录' in r['text'] for r in studio.read('01-rc.md', folder)['records'])

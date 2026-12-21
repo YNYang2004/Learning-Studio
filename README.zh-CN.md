@@ -125,7 +125,8 @@ AnalogCircuits/
 
 | 路径 | 用途 |
 | --- | --- |
-| `studio.py`、`static/` | 本地服务、命令行接口与浏览器阅读器 |
+| `studio.py`、`storage.py`、`static/` | 本地服务、课程存储与解析模块、命令行接口与浏览器阅读器 |
+| `mcp_server.py` | 复用同层接口的标准 stdio MCP Server，供支持 MCP 的 Agent 直接读写课程与任务 |
 | `examples/demo/` | 公开课文模板、静态配图与交互实验 |
 | `courses/` | 本地私人学习区，Git 默认忽略整个目录 |
 | `teaching/`、`tools/` | Agent 教学指引与配图工具 |
@@ -147,7 +148,7 @@ AnalogCircuits/
 
 ## 平板批注往返
 
-导出 PDF 后可将下载的文件拷贝至平板批注。电脑端在课文同级 `exports/编号` 目录下保留 `original.pdf`、`lesson.snapshot` 与记录页码和文字矩形的 `manifest.json`。批注完成后在同一课点击“导回批注”，若页脚文字缺失，可手动输入 `LS-` 后的 16 位编号。每个返回件按 SHA256 分目录归档，包含 `returned.pdf`、`review.json` 及相关页面预览，坐标采用 PDF 点单位。匹配依赖本地 `exports/` 目录，分享前需排查其中的私人记录。导回操作仅做归档而不自动代写问答，后续可向 Agent 指定归档目录及处理要求。
+导出 PDF 后可将下载的文件拷贝至平板批注。电脑端在课文同级 `exports/编号` 目录下保留 `original.pdf`、`lesson.snapshot` 与记录页码和文字矩形的 `manifest.json`。批注完成后在同一课点击“导回批注”，若页脚文字缺失，可手动输入 `LS-` 后的 16 位编号。每个返回件按 SHA256 分目录归档，包含 `returned.pdf`、`review.json` 及相关页面预览，坐标采用 PDF 点单位。导回后可在右栏点击“批注审阅”预览各页截图、标准批注与笔迹区域，并按页勾选送入“Agent 协作”或保存为带预览图的笔记。匹配依赖本地 `exports/` 目录，分享前需排查其中的私人记录。
 
 思考栏中的“历史版本”支持预览与恢复整份 Markdown 文件，涵盖正文与问答记录。外部修改触发提示后，应先保留本地草稿再重新加载。
 
@@ -155,7 +156,7 @@ AnalogCircuits/
 
 `Start.cmd` 默认监听 19510 端口，发生冲突时可双击 `ChangePort.bat` 输入空闲端口后重启。模型设置在界面中单独配置本机 OpenAI 兼容 v1 服务端口，默认值为 19500。端口配置与续读信息均保存在 `%LOCALAPPDATA%/Learning Studio`。
 
-Agent 协作流程为在协作中心选择本课资料与操作，创建并复制任务后粘贴给 Agent。任务文件存放在课文同级的 `.learning-tasks/` 目录，包含补充说明与位置信息，分享前需留意隐私。任务状态在 Agent 执行 `done` 后更新，重新打开协作中心即可查看，全程不自动对外发送。`test_ports.py` 运行时采用临时目录与模拟模型服务。
+Agent 协作流程为在协作中心选择本课资料与操作，创建并复制任务后粘贴给 Agent；也可将仓库内的 `mcp_server.py` 注册为本地 stdio MCP Server，让支持 MCP 的 Agent 直接调用 `learning_current`、`learning_list_lessons`、`learning_inbox`、`learning_task`、`learning_answer` 与 `learning_done`。任务文件存放在课文同级的 `.learning-tasks/` 目录，包含补充说明与位置信息，分享前需留意隐私。任务状态在 Agent 执行 `done` 后更新，重新打开协作中心即可查看，全程不自动对外发送。`test_ports.py` 运行时采用临时目录与模拟模型服务。
 
 ## 提交前隐私检查
 

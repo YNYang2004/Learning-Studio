@@ -114,7 +114,8 @@ See the [lesson review guide](teaching/review.md) for Agent checks. Run `python 
 
 | Path | Purpose |
 | --- | --- |
-| `studio.py`, `static/` | Local server, CLI, and browser reader |
+| `studio.py`, `storage.py`, `static/` | Local server, course storage helpers, CLI, and browser reader |
+| `mcp_server.py` | Local stdio MCP Server wrapping course reading, inbox, task, answer, and done operations |
 | `examples/demo/` | Public lesson template, static figure, and interactive experiment |
 | `courses/` | Local private learning workspace, ignored by Git by default |
 | `teaching/`, `tools/` | Agent teaching guidelines and figure utilities |
@@ -136,7 +137,7 @@ On startup, the reader automatically restores the last opened folder and lesson,
 
 ## Tablet Annotation Round-Trip
 
-Export a lesson to PDF and annotate the downloaded file on a tablet. On the computer, `exports/<id>` next to the lesson stores `original.pdf`, `lesson.snapshot`, and `manifest.json` containing page numbers and text bounding boxes. When you bring the annotated PDF back, click "Import Annotations" in the same lesson. If the footer ID is missing, enter the 16-character ID following `LS-`. Each returned file is archived by SHA256 with `returned.pdf`, `review.json`, and page previews using PDF point coordinates. Keep `exports/` to allow matching, and check for private content before sharing. Importing only archives annotations and does not auto-write answers; point your Agent to the archived directory and specify what to process.
+Export a lesson to PDF and annotate the downloaded file on a tablet. On the computer, `exports/<id>` next to the lesson stores `original.pdf`, `lesson.snapshot`, and `manifest.json` containing page numbers and text bounding boxes. When you bring the annotated PDF back, click "Import Annotations" in the same lesson. If the footer ID is missing, enter the 16-character ID following `LS-`. Each returned file is archived by SHA256 with `returned.pdf`, `review.json`, and page previews using PDF point coordinates. Open "Review Notes" in the right panel to inspect page previews, standard annotations, and handwriting regions, then send selected pages to Agent Collaboration or save them as a note. Keep `exports/` to allow matching, and check for private content before sharing.
 
 "Version History" in the thought panel previews and restores the entire Markdown file including Q&A records. When prompted after an external edit, reload the lesson after saving any local draft.
 
@@ -144,7 +145,7 @@ Export a lesson to PDF and annotate the downloaded file on a tablet. On the comp
 
 `Start.cmd` listens on port `19510` by default. If the port is occupied, double-click `ChangePort.bat`, enter a free port, and restart. Model settings configure the local OpenAI-compatible v1 endpoint separately, defaulting to port `19500`. Both port configurations and resume state are stored in `%LOCALAPPDATA%/Learning Studio`.
 
-Collaboration flow: open Agent Collaboration, select lesson materials and actions, create and copy the task, then paste it to your Agent. Tasks are saved under `.learning-tasks/` next to the lesson with instructions and positions; check for private content before sharing. Task status updates after the Agent runs `done` and can be checked by reopening the center. Nothing is sent automatically. `test_ports.py` runs with temporary directories and a mock model server.
+Collaboration flow: open Agent Collaboration, select lesson materials and actions, create and copy the task, then paste it to your Agent; alternatively, register `mcp_server.py` as a local stdio MCP server so MCP-capable Agents can call `learning_current`, `learning_list_lessons`, `learning_inbox`, `learning_task`, `learning_answer`, and `learning_done` directly. Tasks are saved under `.learning-tasks/` next to the lesson with instructions and positions; check for private content before sharing. Task status updates after the Agent runs `done` and can be checked by reopening the center. Nothing is sent automatically. `test_ports.py` runs with temporary directories and a mock model server.
 
 ## Pre-Commit Privacy Hook
 

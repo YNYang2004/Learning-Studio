@@ -34,7 +34,7 @@ const tips={
 }
 const card=document.createElement('div')
 card.id='tipCard';card.hidden=true;card.setAttribute('role','tooltip');document.body.append(card)
-let activeTip
+let activeTip,openedAt=0
 function closeTip(){
  card.hidden=true;card.replaceChildren()
  activeTip?.setAttribute('aria-expanded','false')
@@ -51,7 +51,7 @@ function addTip(b){
  h.onclick=e=>{
   e.preventDefault();e.stopPropagation()
   const same=activeTip===h;closeTip();if(same)return
-  activeTip=h;h.setAttribute('aria-expanded','true')
+  activeTip=h;openedAt=performance.now();h.setAttribute('aria-expanded','true')
   const title=document.createElement('b');title.textContent=label==='☰'?'课程目录':label==='◉'?'关联记录':label
   card.replaceChildren(title,document.createTextNode(tips[label]))
   card.hidden=false
@@ -73,4 +73,4 @@ new MutationObserver(changes=>{
 document.addEventListener('click',e=>{if(!card.contains(e.target))closeTip()})
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeTip()})
 window.addEventListener('resize',closeTip)
-document.addEventListener('scroll',e=>{if(e.target!==card)closeTip()},true)
+document.addEventListener('scroll',e=>{if(e.target!==card&&performance.now()-openedAt>150)closeTip()},true)
