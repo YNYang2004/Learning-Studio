@@ -254,11 +254,23 @@ function draw(preserve=false){
  let frame=document.createElement('iframe');frame.sandbox='allow-scripts';frame.src=a.href;a.after(frame)
  }
  button('编辑',()=>{
- if(editing)return;if(doc.body.replaceAll('\r\n','\n').slice(start,end)!==tok.raw)return alert('段落位置已变化，请使用外部编辑器');editing=true;let t=document.createElement('textarea');t.rows=7;t.value=tok.raw
+ if(editing)return;if(doc.body.replaceAll('\r\n','\n').slice(start,end)!==tok.raw)return alert('段落位置已变化，请使用外部编辑器');editing=true
+ let t=document.createElement('textarea');t.rows=7;t.value=tok.raw
+ let previewBox=document.createElement('div');previewBox.className='edit-preview';previewBox.hidden=true
+ let renderPrev=()=>{if(!previewBox.hidden)markup(previewBox,t.value)}
+ t.addEventListener('input',renderPrev)
  for(const child of box.children)child.hidden=true
- box.append(t)
- button('保存',async()=>{let s=doc.body.replaceAll('\r\n','\n');doc=await api('edit',{body:s.slice(0,start)+t.value+s.slice(end)});editing=false;redrawLesson()},box)
- button('取消',()=>{editing=false;redrawLesson()},box);t.focus()
+ box.append(t,previewBox)
+ const doSave=async()=>{let s=doc.body.replaceAll('\r\n','\n');doc=await api('edit',{body:s.slice(0,start)+t.value+s.slice(end)});editing=false;await redrawLesson();notify('段落已保存')}
+ const doCancel=()=>{editing=false;redrawLesson()}
+ t.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();doSave()}
+  else if(e.key==='Escape'){e.preventDefault();doCancel()}
+ })
+ button('保存',doSave,box)
+ button('取消',doCancel,box)
+ const prevBtn=button('实时预览',()=>{previewBox.hidden=!previewBox.hidden;prevBtn.textContent=previewBox.hidden?'实时预览':'隐藏预览';renderPrev()},box)
+ t.focus()
  },box).className='edit'
 
  if(/^## .*练习/.test(tok.raw)){book.dataset.exercise='1'}
@@ -360,11 +372,35 @@ async function openDoc(name,back=false){
 async function record(kind){if(editing)return;if(draft.querySelector('.uploading'))return alert('请等待截图上传完成');let text=draft.value;if(!text.trim())return;doc=await api('add',{kind,text,anchor,parent:parentID,state,source});if(draft.value===text){draft.value='';discardDraft()}refreshRecords();let last=doc.records.at(-1);return last}
 async function instant(quick){
  const withImages=!quick&&!!draft.querySelector('.attachment')&&confirm('将本次问题中的截图一并交给本机视觉模型？取消则只发送文字。')
- let orig=doc.name,q=quick?null:await record('Q');if(!quick&&!q)return
+ let orig=doc.name,blockNode=findBlock({source,anchor}),ctxText=blockNode?blockNode.textContent.replace(/编辑|◉/g,'').trim().slice(0,1500):''
+ let q=quick?null:await record('Q');if(!quick&&!q)return
  let context=q?.anchor??anchor;actions.hidden=true;reply.textContent='正在查询本地模型…'
- try{let result=await api('ask',{withImages,anchor:context,text:q?.text||'用两句话解释这个术语'});if(orig!==doc.name)return
- if(quick){reply.dataset.raw=result.answer;answerView(reply,result.answer);actions.hidden=false}
- if(q){doc=await api('add',{kind:'A',text:result.answer,anchor:q.anchor,parent:q.id});reply.textContent='';actions.hidden=true;refreshRecords()}
+ try{
+  const res=await fetch('/ask-stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({workspace:doc.workspace,name:doc.name,withImages,anchor:context,context:ctxText,text:q?.text||'用两句话解释这个术语'})})
+  if(!res.ok||!res.body)throw Error('stream unavailable')
+  const reader=res.body.getReader(),decoder=new TextDecoder()
+  let buf='',acc='',finalAns=null,lastDraw=0
+  while(true){
+   const {done,value}=await reader.read()
+   if(done)break
+   buf+=decoder.decode(value,{stream:true})
+   let idx
+   while((idx=buf.indexOf('\n\n'))>=0){
+    const line=buf.slice(0,idx).trim();buf=buf.slice(idx+2)
+    if(!line.startsWith('data:'))continue
+    const evt=JSON.parse(line.slice(5).trim())
+    if(evt.error)throw Error(evt.error)
+    if(evt.delta){
+     acc+=evt.delta
+     if(orig===doc.name&&Date.now()-lastDraw>60){answerView(reply,acc);lastDraw=Date.now()}
+    }
+    if(evt.done)finalAns=evt.answer??acc
+   }
+  }
+  const answer=finalAns??acc
+  if(orig!==doc.name||!answer)return
+  if(quick){reply.dataset.raw=answer;answerView(reply,answer);actions.hidden=false}
+  if(q){doc=await api('add',{kind:'A',text:answer,anchor:q.anchor,parent:q.id});reply.textContent='';actions.hidden=true;refreshRecords()}
  }catch{reply.textContent=quick?'暂时无法解释':'问题已保留，请稍后查看收件箱'}
 }
 

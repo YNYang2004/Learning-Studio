@@ -2,6 +2,10 @@ document.body.insertAdjacentHTML('beforeend',`
 <dialog id="settings"><button style="float:right" onclick="this.closest('dialog').close()">关闭</button><h2>模型设置</h2>
 <label>本机模型地址　http://127.0.0.1:<input type="number" min="1" max="65535" id="modelPort">/v1/</label>
 <p>用于立即回答、快速解释和网图质检。选择服务返回的第一个模型。</p>
+<label><input type="checkbox" id="optStream"> 启用流式输出</label>
+<label><input type="checkbox" id="optContext"> 附带所在段落上下文</label>
+<label><input type="checkbox" id="optTemplate"> 附带课程教学模板</label>
+<label><input type="checkbox" id="optNoThink"> 关闭模型思考链（仅 Qwen 兼容后端）</label>
 <button onclick="modelAction('testModel')">测试连接</button> <button class="go" onclick="modelAction('saveModel')">保存设置</button>
 <p id="modelResult"></p><small id="readerPort"></small></dialog>
 <dialog id="center"><button style="float:right" onclick="this.closest('dialog').close()">关闭</button><h2>Agent 协作中心</h2><button style="float:right" onclick="settingsOpen()">⚙ 模型设置</button>
@@ -15,14 +19,22 @@ document.body.insertAdjacentHTML('beforeend',`
 async function settingsOpen(){
  const r=await api('config')
  el('modelPort').value=r.model
+ const o=r.opts||{}
+ el('optStream').checked=o.stream!==false
+ el('optContext').checked=o.context!==false
+ el('optTemplate').checked=!!o.template
+ el('optNoThink').checked=!!o.disable_thinking
  el('readerPort').textContent='阅读器端口 '+r.reader+' · 双击工程内 ChangePort.bat 可修改'
  el('modelResult').textContent=''
  el('settings').showModal()
 }
 async function modelAction(op){
  el('modelResult').textContent='正在处理…'
- try{let r=await api(op,{value:el('modelPort').value})
- el('modelResult').textContent=r.ok?'已保存，下次请求生效':'已连接 · '+r.model}
+ try{
+  const opts={stream:el('optStream').checked,context:el('optContext').checked,template:el('optTemplate').checked,disable_thinking:el('optNoThink').checked}
+  let r=await api(op,{value:el('modelPort').value,opts})
+  el('modelResult').textContent=r.ok?'已保存，下次请求生效':'已连接 · '+r.model
+ }
  catch(e){el('modelResult').textContent='操作失败，请检查端口和本机服务'}
 }
 function syncBulk(){

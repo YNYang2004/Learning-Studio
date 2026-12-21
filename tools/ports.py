@@ -18,6 +18,23 @@ def save(key,value):
     tmp=home/uuid.uuid4().hex
     tmp.write_text(str(value))
     tmp.replace(home/(key+'.port'))
+DEFAULT_MODEL_OPTS=dict(stream=True,context=True,template=False,disable_thinking=False)
+def get_model_opts():
+    p=home/'model_opts.json'
+    if p.exists():
+        try:
+            raw=json.loads(p.read_text(encoding='utf8'))
+            if isinstance(raw,dict):
+                return {k:bool(raw.get(k,v)) for k,v in DEFAULT_MODEL_OPTS.items()}
+        except (OSError,ValueError):pass
+    return dict(DEFAULT_MODEL_OPTS)
+def save_model_opts(opts):
+    if not isinstance(opts,dict):return
+    clean={k:bool(opts.get(k,v)) for k,v in DEFAULT_MODEL_OPTS.items()}
+    home.mkdir(exist_ok=True,parents=True)
+    tmp=home/(uuid.uuid4().hex+'.tmp')
+    tmp.write_text(json.dumps(clean,ensure_ascii=False,indent=2),encoding='utf8')
+    tmp.replace(home/'model_opts.json')
 if __name__=='__main__':
     print('当前阅读器端口',get('reader'),'，模型端口',get('model'))
     while True:

@@ -91,3 +91,5 @@ nav button.nav-lesson:hover .nav-badges span{opacity:.95}
 .reviewWarn{color:#9a5b00;background:#fff5d2;padding:8px 10px;border-radius:8px;font-size:13px}
 .night .reviewPage{background:#233c46;border-color:#38535c}
 .night .reviewWarn{background:#4b3a17;color:#ffd98e}
+.edit-preview{border:1px dashed #9fc5be;border-radius:8px;padding:10px 14px;margin:8px 0;background:#f7fbfa}
+.night .edit-preview{background:#1b313a;border-color:#446b73}

@@ -425,8 +425,115 @@ def run_batch4_tests():
     print('Batch 4 upgrades PASS')
 
 
+def run_batch5_tests():
+    from flask import Flask, Response, request as freq
+
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        old_root = studio.root
+        old_ports_home = studio.ports.home
+        studio.root = root
+        studio.ports.home = root / 'config'
+        studio.statefile = root / 'reading.json'
+        folder = root / 'StreamCourse'
+        folder.mkdir()
+        lesson = folder / '01-stream.md'
+        lesson.write_text('# 运放噪声\n\n热噪声谱密度与电阻值 $R_1$ 成正比。\n', encoding='utf8')
+        studio.templates.write(folder / '.learning-template.json', studio.templates.parse('# 模拟电子线路\n先讲物理直觉再写公式\n- [ ] 核对单位'))
+        studio.courses = folder
+        studio.remember('01-stream.md')
+
+        captured = []
+        mock = Flask('mock_sse')
+
+        @mock.get('/v1/models')
+        def _models():
+            return {'data': [{'id': 'mock-qwen'}]}
+
+        @mock.post('/v1/chat/completions')
+        def _chat():
+            body = freq.get_json()
+            captured.append(body)
+            if body.get('stream'):
+                def gen():
+                    for piece in ['热噪声满足 ', '$v_n = ', '\\sqrt{4kTR_1}$', '。']:
+                        yield 'data: ' + json.dumps({'choices': [{'delta': {'content': piece}}]}, ensure_ascii=False) + '\n\n'
+                    yield 'data: [DONE]\n\n'
+                return Response(gen(), mimetype='text/event-stream')
+            return {'choices': [{'message': {'content': 'non-stream-ok'}}]}
+
+        msrv = make_server('127.0.0.1', 0, mock)
+        threading.Thread(target=msrv.serve_forever, daemon=True).start()
+        srv = make_server('127.0.0.1', 0, studio.app)
+        studio.port = srv.server_port
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            origin = f'http://127.0.0.1:{studio.port}'
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path=pdf_export.find_browser())
+                page = browser.new_page()
+                page.set_default_timeout(5000)
+                errors = []
+                page.on('pageerror', lambda e: errors.append(str(e)))
+                page.goto(origin + '/')
+                page.wait_for_function("doc && doc.name === '01-stream.md' && !restoring")
+
+                # Configure model port + streaming + context + template
+                page.get_by_text('Agent 协作', exact=True).click()
+                page.locator('#center button').filter(has_text='模型设置').click()
+                page.locator('#modelPort').fill(str(msrv.server_port))
+                page.locator('#optStream').check()
+                page.locator('#optContext').check()
+                page.locator('#optTemplate').check()
+                page.locator('#optNoThink').uncheck()
+                page.get_by_text('保存设置').click()
+                page.get_by_text('已保存，下次请求生效').wait_for()
+                opts = studio.ports.get_model_opts()
+                assert opts == dict(stream=True, context=True, template=True, disable_thinking=False)
+                page.keyboard.press('Escape')
+                page.keyboard.press('Escape')
+
+                # Trigger streaming instant answer
+                page.locator('#newThought').click()
+                page.locator('#draft').fill('热噪声公式是什么？')
+                page.get_by_text('立即回答', exact=True).click()
+                page.locator('.thread .katex').wait_for()
+                assert captured and captured[-1].get('stream') is True
+                assert 'chat_template_kwargs' not in captured[-1]
+                sent_msg = captured[-1]['messages'][0]['content']
+                assert '先讲物理直觉再写公式' in sent_msg
+                assert any(r['kind'] == 'A' and '\\sqrt{4kTR_1}' in r['text'] for r in studio.read('01-stream.md', folder)['records'])
+
+                # Live KaTeX preview + Esc cancel + Ctrl+S save on paragraph edit
+                page.locator('.edit').last.click()
+                page.get_by_role('button', name='实时预览', exact=True).click()
+                ta = page.locator('article textarea')
+                ta.fill('验证预览公式 $V_{out} = -10 V_{in}$')
+                page.locator('.edit-preview .katex').wait_for()
+                ta.press('Escape')
+                assert page.locator('article textarea').count() == 0
+                assert '验证预览公式' not in lesson.read_text(encoding='utf8')
+
+                page.locator('.edit').last.click()
+                ta = page.locator('article textarea')
+                ta.fill('快捷键保存 $R_1 + R_2$ 测试\n')
+                ta.press('Control+s')
+                page.locator('#toast').wait_for()
+                page.get_by_text('快捷键保存').wait_for()
+                assert '快捷键保存 $R_1 + R_2$ 测试' in lesson.read_text(encoding='utf8')
+                assert not errors, errors
+                browser.close()
+        finally:
+            srv.shutdown()
+            msrv.shutdown()
+            studio.root = old_root
+            studio.ports.home = old_ports_home
+    print('Batch 5 upgrades PASS')
+
+
 if __name__ == '__main__':
     run_batch1_tests()
     run_batch2_tests()
     run_batch3_tests()
     run_batch4_tests()
+    run_batch5_tests()
