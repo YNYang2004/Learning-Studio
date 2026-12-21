@@ -22,7 +22,7 @@ function chip(path,raw){
 function attachments(where,text){
  where.replaceChildren()
  let pos=0
- for(const m of text.matchAll(/!\[[^\]\n]*\]\((images\/[^)\n]+)\)/g)){
+ for(const m of text.matchAll(/!\[[^\]\n]*\]\(((?:images|exports)\/[^)\n]+)\)/g)){
   where.append(text.slice(pos,m.index),chip(m[1],m[0]));pos=m.index+m[0].length
  }
  where.append(text.slice(pos))

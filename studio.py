@@ -446,6 +446,26 @@ def api():
                     return jsonify(t)
                 return jsonify(coop.create(p,doc,d,pos,templates.bound(ws)))
             if op=='revision':return jsonify(rev=digest(p.read_bytes()),files=files(ws))
+            if op=='reviews':
+                out=[]
+                for f in (p.parent/'exports').glob('*/*/review.json'):
+                    if f.resolve()!=f:continue
+                    try:
+                        man=json.loads((f.parent.parent/'manifest.json').read_text(encoding='utf8'))
+                        if man.get('lesson')!=p.name:continue
+                        info=json.loads(f.read_text(encoding='utf8'))
+                        rel=f.parent.relative_to(p.parent).as_posix()
+                        pages=[]
+                        for pg in info.get('pages',[]):
+                            item=dict(pg)
+                            if pg.get('preview') and (f.parent/pg['preview']).is_file():
+                                item['previewPath']=rel+'/'+pg['preview']
+                            pages.append(item)
+                        out.append(dict(id=rel,export=info.get('export',''),changed=bool(info.get('changed')),
+                                        mtime=f.stat().st_mtime,pages=pages))
+                    except (OSError,ValueError,KeyError):continue
+                out.sort(key=lambda x:x['mtime'],reverse=True)
+                return jsonify(items=out)
             if op=='versions':
                 hist=p.parent/'.learning-history'/digest(n.encode())
                 if hist.resolve()!=hist:raise ValueError('历史路径无效')

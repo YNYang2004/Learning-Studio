@@ -18,13 +18,21 @@ button,select,textarea{font:inherit;color:inherit;border:1px solid #d5e2e0;borde
 <header><div class="brand"><img src="/static/logo.jpg" alt=""><strong>Learning Studio</strong><button aria-label="课程目录" onclick="togglePane(nav)">☰</button></div><button onclick="choose()">打开文件夹</button><button id="revealCourse" onclick="api('revealCourse').catch(()=>{})">在资源管理器中打开</button><select id="depth"><option>速成</option><option selected>标准</option><option>深入</option></select><button id="expand">全部展开</button><button onclick="exportPdf(this)">导出 PDF</button><button onclick="el('mobilePdf').click()">导回批注</button><input type="file" hidden id="mobilePdf" accept=".pdf" onchange="mobileImport(this)"><button onclick="centerOpen()">Agent 协作</button><button onclick="togglePane(side)">思考栏</button></header>
 <dialog id="versionsBox" style="width:min(800px,95vw);border:1px solid #cdd;border-radius:12px"><button onclick="el('versionsBox').close()">关闭</button>　历史版本 · 仅供预览，恢复前会备份当前文件<div id="versionsList" style="max-height:22vh;overflow:auto"></div><pre id="verText" style="max-height:45vh;white-space:pre-wrap;overflow:auto"></pre><button hidden id="restoreVersion">恢复此版本</button></dialog>
 <div id="stale" hidden style="position:fixed;bottom:16px;left:25%;z-index:8;background:#fff5d2;padding:12px">磁盘上的课程已变化。请先复制未保存的文字。<button onclick="reloadLesson()">重新加载</button></div>
+<div id="toast" hidden role="status" aria-live="polite"></div>
 <main><nav id="nav"></nav><article><div id="book"></div><div id="paper"></div></article>
-<aside id="side"><div style="display:flex;align-items:center;justify-content:space-between"><b>我的思考</b><button id="newThought" aria-controls="composer" aria-expanded="false" onclick="toggleThought()">＋ 新建思考</button></div><div id="composer" hidden><div id="quote">选中正文即可提问</div><div contenteditable="true" role="textbox" aria-label="思考草稿" id="draft" data-hint="写下疑问，或粘贴截图"></div><div class="draft-actions"><button class="go" onclick="record('Q')">保存提问</button><button onclick="instant(false)">立即回答</button><button onclick="record('N')">记笔记</button><button id="discard" onclick="discardDraft()">删除草稿</button></div></div><div id="reply"></div><div id="actions" hidden><button onclick="follow()">继续追问</button></div><hr><button hidden id="undoBtn" onclick="undoDelete()">撤销删除</button><button onclick="versions()">历史版本</button><div id="historyList"></div></aside></main>
+<aside id="side"><div style="display:flex;align-items:center;justify-content:space-between"><b>我的思考</b><button id="newThought" aria-controls="composer" aria-expanded="false" onclick="toggleThought()">＋ 新建思考</button></div><div id="composer" hidden><div id="quote">选中正文即可提问</div><div contenteditable="true" role="textbox" aria-label="思考草稿" id="draft" data-hint="写下疑问，或粘贴截图"></div><div class="draft-actions"><button class="go" onclick="record('Q')">保存提问</button><button onclick="instant(false)">立即回答</button><button onclick="record('N')">记笔记</button><button id="discard" onclick="discardDraft()">删除草稿</button></div></div><div id="reply"></div><div id="actions" hidden><button onclick="follow()">继续追问</button></div><hr><button hidden id="undoBtn" onclick="undoDelete()">撤销删除</button><button onclick="versions()">历史版本</button><button onclick="openReviews()">批注审阅</button><div id="historyList"></div></aside></main>
 <div id="pop" hidden><button onclick="pick()">提问 / 批注</button><button onclick="if(pick())instant(true)">快速解释</button></div>
 <script src="/static/marked.min.js"></script><script src="/static/purify.min.js"></script><script src="/static/katex.min.js"></script><script src="/static/auto-render.min.js"></script>
 <script>
 const el=id=>document.getElementById(id)
 for(let id of ['nav','side','book','quote','draft','reply','historyList','depth','actions','pop','paper'])window[id]=el(id)
+let toastTimer
+function notify(msg,ms=3200){
+ const box=el('toast')
+ if(!box)return alert(msg)
+ box.textContent=msg;box.hidden=false
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>{box.hidden=true},ms)
+}
 let doc,anchor='',parentID='',state=null,selected='',editing=false
 const tabWorkspace=new URLSearchParams(location.search).get('folder')||''
 async function api(op,args={}){
@@ -365,4 +373,4 @@ function follow(){focusAt(reply.dataset.raw||reply.textContent,'',null,null,'act
 onmessage=e=>{if([...book.querySelectorAll('iframe')].some(f=>f.contentWindow===e.source)&&e.data.type==='snapshot')focusAt('实验快照','',e.data.state,[...book.querySelectorAll('iframe')].find(f=>f.contentWindow===e.source).closest('section'))}
 </script>
 <script src="/static/marks.js"></script><script src="/static/thoughts.js"></script><script src="/static/reading.js"></script><script src="/static/reader-controls.js"></script><script src="/static/templates.js"></script><script src="/static/home.js"></script>
-<script src="/static/center.js"></script><script src="/static/help.js"></script></html>
+<script src="/static/center.js"></script><script src="/static/review.js"></script><script src="/static/help.js"></script></html>

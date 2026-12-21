@@ -79,3 +79,15 @@ nav button.nav-lesson:hover .nav-badges span{opacity:.95}
 .night nav .badge-map{background:#244849;color:#93e3d4}
 .night nav .badge-q{background:#523c1b;color:#ffd28a}
 .night nav .badge-a{background:#1d4a44;color:#8ee6d5}
+#toast{position:fixed;bottom:18px;right:20px;z-index:20;background:#123c42;color:white;padding:10px 16px;border-radius:10px;box-shadow:0 6px 20px #0004;font-size:14px;max-width:min(420px,88vw)}
+#reviewBox{box-sizing:border-box;width:min(860px,95vw);max-height:90dvh;padding:20px 24px;border:0;border-radius:16px}
+#reviewBox::backdrop{background:#102d3870}
+#reviewBox .reviewTop,#reviewBox .reviewActions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+#reviewBox .reviewTop h2{margin:0 auto 0 0}
+#reviewBox select{width:100%;margin:10px 0}
+#reviewPages{max-height:58vh;overflow:auto;display:grid;gap:12px;margin:10px 0}
+.reviewPage{border:1px solid #d5e2e0;border-radius:10px;padding:10px 12px;background:#f8fbfb}
+.reviewPage img{max-height:320px;margin-top:8px;cursor:zoom-in;border:1px solid #dde6e6}
+.reviewWarn{color:#9a5b00;background:#fff5d2;padding:8px 10px;border-radius:8px;font-size:13px}
+.night .reviewPage{background:#233c46;border-color:#38535c}
+.night .reviewWarn{background:#4b3a17;color:#ffd98e}

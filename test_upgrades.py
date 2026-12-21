@@ -312,7 +312,121 @@ def run_batch3_tests():
     print('Batch 3 upgrades PASS')
 
 
+def run_batch4_tests():
+    import subprocess
+    import mobile
+
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        old_root = studio.root
+        studio.root = root
+        studio.statefile = root / 'reading.json'
+        folder = root / 'TabletCourse'
+        folder.mkdir()
+        lesson = folder / '01-rc.md'
+        lesson.write_text('# RC 低通滤波器\n\n截止频率 $f_c = \\frac{1}{2\\pi R C}$。\n', encoding='utf8')
+        studio.courses = folder
+        studio.remember('01-rc.md')
+
+        # 1. Test MCP server over stdio JSON-RPC (JSONL + full tool round-trip)
+        qid = studio.append('01-rc.md', studio.read('01-rc.md', folder)['rev'], 'Q', '截止频率怎么推导？', '截止频率', folder=folder)
+        task = studio.coop.create(
+            lesson,
+            studio.read('01-rc.md', folder),
+            dict(action='回答疑问', ids=[qid], instructions='请给出推导'),
+            None,
+            None,
+        )
+        proc = subprocess.Popen(
+            [sys.executable, '-X', 'utf8', 'mcp_server.py'],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            cwd=str(Path(__file__).resolve().parent),
+        )
+        try:
+            def rpc(payload):
+                proc.stdin.write((json.dumps(payload, ensure_ascii=False) + '\n').encode('utf8'))
+                proc.stdin.flush()
+                return json.loads(proc.stdout.readline().decode('utf8'))
+
+            init = rpc({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {}})
+            assert init['result']['serverInfo']['name'] == 'learning-studio'
+            tools = rpc({'jsonrpc': '2.0', 'id': 2, 'method': 'tools/list', 'params': {}})
+            names = {t['name'] for t in tools['result']['tools']}
+            assert {'learning_list_lessons', 'learning_inbox', 'learning_task', 'learning_answer', 'learning_done'} <= names
+
+            inbox_res = rpc({'jsonrpc': '2.0', 'id': 3, 'method': 'tools/call', 'params': {'name': 'learning_inbox', 'arguments': {'folder': str(folder)}}})
+            inbox_data = json.loads(inbox_res['result']['content'][0]['text'])
+            assert len(inbox_data['items']) == 1 and inbox_data['items'][0]['record']['id'] == qid
+
+            task_res = rpc({'jsonrpc': '2.0', 'id': 4, 'method': 'tools/call', 'params': {'name': 'learning_task', 'arguments': {'folder': str(folder), 'task_id': task['id']}}})
+            task_data = json.loads(task_res['result']['content'][0]['text'])
+            assert task_data['records'][0]['id'] == qid
+
+            ans_res = rpc({'jsonrpc': '2.0', 'id': 5, 'method': 'tools/call', 'params': {'name': 'learning_answer', 'arguments': {'folder': str(folder), 'question_id': qid, 'answer': '由 $|H(j\\omega)|=1/\\sqrt{2}$ 可得。'}}})
+            assert not ans_res['result']['isError']
+
+            done_res = rpc({'jsonrpc': '2.0', 'id': 6, 'method': 'tools/call', 'params': {'name': 'learning_done', 'arguments': {'folder': str(folder), 'task_id': task['id']}}})
+            done_data = json.loads(done_res['result']['content'][0]['text'])
+            assert done_data['status'] == '已完成'
+        finally:
+            proc.stdin.close()
+            proc.wait(timeout=5)
+
+        # 2. Test tablet annotation review drawer UI
+        doc = studio.read('01-rc.md', folder)
+        raw_pdf = pdf_export.make_pdf(folder, Path(studio.app.static_folder), doc, [])
+        archived = mobile.archive(lesson, doc, raw_pdf, [], None)
+        with fitz.open(stream=archived, filetype='pdf') as pdf:
+            pdf[0].add_text_annot((90, 140), '这里截止频率要补幅频曲线')
+            pdf[0].draw_line((70, 260), (200, 260), color=(0.7, 0.1, 0.2), width=3)
+            returned = pdf.tobytes()
+        ingested = mobile.ingest(lesson, returned)
+        assert ingested['marks'] == 1 and ingested['diff'] == [1]
+
+        srv = make_server('127.0.0.1', 0, studio.app)
+        studio.port = srv.server_port
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            origin = f'http://127.0.0.1:{studio.port}'
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path=pdf_export.find_browser())
+                page = browser.new_page()
+                page.set_default_timeout(5000)
+                errors = []
+                page.on('pageerror', lambda e: errors.append(str(e)))
+                page.goto(origin + '/')
+                page.wait_for_function("doc && doc.name === '01-rc.md' && !restoring")
+
+                page.get_by_role('button', name='批注审阅', exact=True).click()
+                page.locator('#reviewBox').wait_for()
+                page.locator('.reviewPage img').first.wait_for()
+                assert page.locator('.reviewPage img').first.evaluate('i => i.complete && i.naturalWidth > 0')
+                assert '这里截止频率要补幅频曲线' in page.locator('#reviewPages').inner_text()
+
+                # Send selected pages into Agent Collaboration Center
+                page.locator('#reviewBox').get_by_role('button', name='送入 Agent 协作', exact=True).click()
+                page.locator('#center').wait_for()
+                assert ingested['folder'] in page.locator('#extra').input_value()
+                assert page.locator('#choices input:checked').count() == 1
+                page.keyboard.press('Escape')
+
+                # Save selected pages as a note with preview link
+                page.get_by_role('button', name='批注审阅', exact=True).click()
+                page.locator('#reviewBox').get_by_role('button', name='选中页转为笔记', exact=True).click()
+                page.locator('#toast').wait_for()
+                assert any(r['kind'] == 'N' and '平板批注摘录' in r['text'] for r in studio.read('01-rc.md', folder)['records'])
+                assert not errors, errors
+                browser.close()
+        finally:
+            srv.shutdown()
+            studio.root = old_root
+    print('Batch 4 upgrades PASS')
+
+
 if __name__ == '__main__':
     run_batch1_tests()
     run_batch2_tests()
     run_batch3_tests()
+    run_batch4_tests()
