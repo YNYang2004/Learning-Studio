@@ -16,7 +16,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -X utf8 studio.py
 ```
 
-The browser opens automatically at `http://127.0.0.1:19510`. Keep the terminal window open and press `Ctrl+C` to stop the server. Frontend assets are bundled in the repository, so npm is not required. If you launch by double-clicking `Start.cmd`, it invokes `C:\Python313\python.exe` by default; make sure dependencies are installed in that interpreter as well.
+The browser opens automatically at `http://127.0.0.1:19510`. Keep the terminal window open and press `Ctrl+C` to stop the server. Frontend assets are bundled in the repository, so npm is not required. If you launch by double-clicking `Start.cmd`, it prefers `.venv\Scripts\python.exe` in the repository root and falls back to `C:\Python313\python.exe`, `py -3.13`, or `python` on `PATH`.
 
 ## Start your first course
 
@@ -105,7 +105,7 @@ Home lists up to five recent folders plus any pinned courses. Removing a shortcu
 - Adjust type size, spacing, width and theme in reading settings. Drag a divider to resize a pane or double-click to reset it. Press Esc to exit focus mode.
 - Click a lesson image to pin it, scroll to zoom, drag to pan and double-click for full screen. Press Esc to close it.
 - Press Alt + Left to return after a jump. The last 40 jumps are kept until refresh.
-- Thought drafts autosave after two seconds of inactivity. Save lesson edits manually. Browser storage holds drafts, review status and reading preferences. Switching browsers or ports or clearing site data can make them unavailable.
+- Thought drafts autosave after two seconds of inactivity. Save lesson edits manually. Browser storage holds drafts and reading preferences, while understood review status is stored per course in `.learning-progress.json` so it travels offline with the course folder. Switching browsers or ports or clearing site data can make browser-stored drafts unavailable.
 - Wait for screenshots to finish uploading. Immediate answers can send up to four pasted screenshots (8 MiB each) to a local vision model after confirmation.
 
 See the [lesson review guide](teaching/review.md) for Agent checks. Run `python -X utf8 test_figures.py` to test figure review.
@@ -122,7 +122,7 @@ See the [lesson review guide](teaching/review.md) for Agent checks. Run `python 
 | `pdf_export.py`, `mobile.py` | PDF export and tablet annotation round-trip |
 | [Design](Design/) | Requirements, progress status, and [known limitations](Design/ISSUES.md) |
 
-**Before sharing any course folder, check personal records appended at the end of lessons, images, `.learning-history/`, `.learning-tasks/`, and `exports/`.** Keep personal materials inside `courses/` or outside the repository. External course folders can be opened via "Open Folder". The public template directory is for development only. Save drafts before editing lesson text, and reload the page after external edits.
+**Before sharing any course folder, check personal records appended at the end of lessons, images, `.learning-history/`, `.learning-tasks/`, `.learning-progress.json`, and `exports/`.** Keep personal materials inside `courses/` or outside the repository. External course folders can be opened via "Open Folder". The public template directory is for development only. Save drafts before editing lesson text, and click Reload on the external-edit banner to refresh in place.
 
 To list unanswered questions in an external course folder from the repository root, run:
 

@@ -27,3 +27,4 @@
 2026-12-21 模板一期：主页模板库、外部 AI 动态访谈引导、Markdown 导入导出、文献精读、课程快照、template CLI 与协作任务 teaching、Agent 清单审核。临时目录 test_templates.py、test_home.py、smoke.py 通过。外部模型实际访谈和教学质量未实测，未接入即时问答。
 2026-12-21 打开文件夹用于切换仓库，阅读栏新增在资源管理器中打开当前仓库。test_home.py 模拟 Windows 启动调用核对路径，smoke.py 通过。
 资源管理器按钮改用 pywin32 按目录匹配窗口并置前，临时目录实测新开和最小化恢复时前台句柄均匹配。
+2026-12-22 三批体验与缺陷升级：1）修复正文与 AI 回答的美元符号公式预保护，Start.cmd 自动探测 .venv/C:\Python313/py/python，协作中心指令改用当前 sys.executable，PDF 导出与 /asset 补充 SVG 无脚本 CSP 白名单及多路径 Chrome/Edge 探测；2）首页新增“新建课程”向导（自动建目录、生成 00-课程地图与进度.md 并提供一键开课提示词），外部修改“重新加载”改为局部拉取重绘并保留运行中的交互实验；3）“已理解”状态落盘课程目录 .learning-progress.json（兼容旧 localStorage 自动迁移，已加入提交前隐私检查），支持通过 ?folder= 与请求级 workspace 实现多标签独立课程目录与资源隔离，左侧目录置顶 00- 地图页并实时显示待答/待确认角标。test_upgrades.py、smoke.py、test_home.py、test_templates.py、test_ports.py、test_figures.py 全部通过。
