@@ -1,0 +1,177 @@
+/* Lightweight lossless ZH <-> EN interface translator (leaves lesson content untouched). */
+const EN_DICT = {
+ '首页': 'Home',
+ '打开文件夹': 'Open Folder',
+ '在资源管理器中打开': 'Open in Explorer',
+ '速成': 'Quick',
+ '标准': 'Standard',
+ '深入': 'Deep',
+ '全部展开': 'Expand All',
+ '导出 PDF': 'Export PDF',
+ '导回批注': 'Import Notes',
+ 'Agent 协作': 'Agent Collab',
+ '思考栏': 'Thoughts',
+ '返回上处': 'Back',
+ '专注': 'Focus',
+ '退出专注': 'Exit Focus',
+ '更多': 'More',
+ '收起工具': 'Less',
+ '课程目录': 'Lessons',
+ '学习中心 · 搜索': 'Learning Center · Search',
+ '阅读设置': 'Reading Settings',
+ '深色模式': 'Dark Mode',
+ '浅色模式': 'Light Mode',
+ '我的思考': 'My Thoughts',
+ '＋ 新建思考': '+ New Thought',
+ '收起': 'Collapse',
+ '继续编辑': 'Resume Draft',
+ '选中正文即可提问': 'Select text in lesson to ask',
+ '保存提问': 'Save Question',
+ '立即回答': 'Instant Answer',
+ '记笔记': 'Save Note',
+ '删除草稿': 'Discard Draft',
+ '继续追问': 'Follow Up',
+ '撤销删除': 'Undo Delete',
+ '历史版本': 'Version History',
+ '批注审阅': 'Review Notes',
+ '提问 / 批注': 'Ask / Note',
+ '快速解释': 'Quick Explain',
+ '重新加载': 'Reload',
+ '关闭': 'Close',
+ '恢复此版本': 'Restore Version',
+ '我的问题': 'My Question',
+ 'AI 回答': 'AI Answer',
+ '我的笔记': 'My Note',
+ '引用内容': 'Quoted Passage',
+ '引用上文': 'Previous Context',
+ '回到原文': 'Back to Text',
+ '删除': 'Delete',
+ '追问': 'Follow Up',
+ '编辑': 'Edit',
+ '保存': 'Save',
+ '取消': 'Cancel',
+ '实时预览': 'Live Preview',
+ '隐藏预览': 'Hide Preview',
+ '地图': 'Map',
+ '回答本课疑问': 'Answer Questions',
+ '批改练习': 'Grade Exercises',
+ '处理平板批注': 'Process Tablet Notes',
+ '我学完了，安排下一课': 'Done, Plan Next Lesson',
+ 'Agent 协作中心': 'Agent Collaboration',
+ '⚙ 模型设置': '⚙ Model Settings',
+ '模型设置': 'Model Settings',
+ '测试连接': 'Test Connection',
+ '保存设置': 'Save Settings',
+ '回答疑问': 'Answer Questions',
+ '完成本课并安排后续学习': 'Finish Lesson & Plan Next',
+ '自定义': 'Custom',
+ '创建任务并复制指令': 'Create Task & Copy Prompt',
+ '本课任务记录': 'Lesson Tasks',
+ '教学模板': 'Templates',
+ '＋ 新建课程': '+ New Course',
+ '＋ 打开文件夹': '+ Open Folder',
+ '返回阅读': 'Back to Lesson',
+ '继续学习': 'Resume',
+ '开始学习': 'Start',
+ '固定': 'Pin',
+ '取消固定': 'Unpin',
+ '移除': 'Remove',
+ '新标签': 'New Tab',
+ '新建课程': 'New Course',
+ '创建课程并生成提示词': 'Create Course & Prompt',
+ '复制开课提示词': 'Copy Starter Prompt',
+ '进入课程': 'Open Course',
+ '选择父目录': 'Choose Parent',
+ '学习中心': 'Learning Center',
+ '全部课程': 'All Lessons',
+ '待回答': 'Unanswered',
+ '待确认': 'To Review',
+ '已理解': 'Understood',
+ '重新学习': 'Revisit',
+ '笔记': 'Notes',
+ '对照图': 'Pinned Figure',
+ '缩小': 'Zoom Out',
+ '放大': 'Zoom In',
+ '换边': 'Switch Side',
+ '全屏': 'Fullscreen',
+ '还原': 'Restore',
+ '平板批注审阅': 'Tablet Annotation Review',
+ '送入 Agent 协作': 'Send to Agent Collab',
+ '选中页转为笔记': 'Save Pages as Note',
+ '启用流式输出': 'Enable streaming responses',
+ '附带所在段落上下文': 'Include current paragraph context',
+ '附带课程教学模板': 'Include course teaching template',
+ '关闭模型思考链（仅 Qwen 兼容后端）': 'Disable thinking chain (Qwen-compatible backends)'
+}
+
+const origText = new WeakMap()
+let uiLang = 'zh'
+try { uiLang = localStorage.getItem('ls.reader.lang') === 'en' ? 'en' : 'zh' } catch {}
+
+function translateString(zh) {
+ const trimmed = zh.trim()
+ if (Object.hasOwn(EN_DICT, trimmed)) return zh.replace(trimmed, EN_DICT[trimmed])
+ let m
+ if ((m = trimmed.match(/^待答 (\d+)$/))) return zh.replace(trimmed, 'Q ' + m[1])
+ if ((m = trimmed.match(/^待确认 (\d+)$/))) return zh.replace(trimmed, 'Rev ' + m[1])
+ if ((m = trimmed.match(/^回答与追问 · (\d+)$/))) return zh.replace(trimmed, 'Replies & Follow-ups · ' + m[1])
+ if ((m = trimmed.match(/^固定课程 · (\d+)$/))) return zh.replace(trimmed, 'Pinned Courses · ' + m[1])
+ if ((m = trimmed.match(/^最近打开 · (\d+) \/ 5$/))) return zh.replace(trimmed, 'Recent Courses · ' + m[1] + ' / 5')
+ return zh
+}
+
+function skipNode(node) {
+ const parent = node.parentElement
+ if (!parent) return true
+ return !!parent.closest('#book,.record-body,.record-origin,#verText,#starterPrompt,#instruction,script,style')
+}
+
+function walkTranslate(root, lang) {
+ if (!root) return
+ const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+ let node
+ while (node = walker.nextNode()) {
+  if (skipNode(node)) continue
+  if (!origText.has(node)) {
+   if (lang === 'en') origText.set(node, node.data)
+   else continue
+  }
+  const base = origText.get(node)
+  const target = lang === 'en' ? translateString(base) : base
+  if (node.data !== target) node.data = target
+ }
+}
+
+const langObserver = new MutationObserver(records => {
+ if (uiLang !== 'en') return
+ for (const rec of records) {
+  for (const n of rec.addedNodes) {
+   if (n.nodeType === 1) walkTranslate(n, 'en')
+   else if (n.nodeType === 3 && !skipNode(n)) {
+    if (!origText.has(n)) origText.set(n, n.data)
+    const t = translateString(origText.get(n))
+    if (n.data !== t) n.data = t
+   }
+  }
+ }
+})
+
+const langBtn = button('English UI', () => setLang(uiLang === 'zh' ? 'en' : 'zh'), preferences)
+langBtn.id = 'langToggle'
+
+function setLang(next) {
+ uiLang = next === 'en' ? 'en' : 'zh'
+ try { localStorage.setItem('ls.reader.lang', uiLang) } catch {}
+ document.documentElement.lang = uiLang
+ langBtn.textContent = uiLang === 'en' ? '中文界面' : 'English UI'
+ origText.set(langBtn.firstChild, langBtn.textContent)
+ if (uiLang === 'en') {
+  walkTranslate(document.body, 'en')
+  langObserver.observe(document.body, { childList: true, subtree: true })
+ } else {
+  langObserver.disconnect()
+  walkTranslate(document.body, 'zh')
+ }
+}
+
+if (uiLang === 'en') setLang('en')

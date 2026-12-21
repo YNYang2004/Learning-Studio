@@ -1,0 +1,64 @@
+*{box-sizing:border-box}
+body{margin:0;color:#223643;font:15px/1.85 "Microsoft YaHei",sans-serif}
+header{position:sticky;top:0;z-index:3;background:white;display:flex;align-items:center;flex-wrap:wrap;gap:7px;padding:12px;border-bottom:1px solid #dde6e6}
+strong,h2{color:#123c42}
+header strong{font:700 23px Georgia;color:#00695e;white-space:nowrap}
+header button{white-space:nowrap;font-size:14px;padding:4px 7px}
+.brand{display:flex;align-items:center;gap:12px;margin-right:auto}
+.brand img{width:40px;height:40px;object-fit:cover;border-radius:50%;margin:0}
+button,select,textarea{font:inherit;color:inherit;border:1px solid #d5e2e0;border-radius:7px;background:white;padding:4px 10px;cursor:pointer}
+button:hover,.go{color:white;background:#06776c}
+main{display:flex}
+nav,aside{width:240px;position:sticky;top:68px;height:calc(100vh - 68px);overflow:auto;padding:24px 18px;background:#f5f8f8}
+aside{width:340px}
+nav button{display:block;border:0;text-align:left;background:none;margin:6px 0;overflow-wrap:anywhere}
+article{flex:1;min-width:0;max-width:900px;margin:12px auto;padding:18px 54px 120px;font-size:17px}
+h1{font-size:32px;line-height:1.45}
+h2{font-size:22px;margin-top:35px}
+a,small{color:#08766b}
+img{max-width:100%;max-height:370px;display:block;margin:auto}
+iframe{width:100%;height:390px;border:0}
+textarea{width:100%;cursor:text;resize:vertical}
+section{position:relative;scroll-margin-top:85px}
+.edit{position:absolute;right:-44px;top:0;font-size:12px;padding:2px 5px;opacity:.35}
+section:hover .edit{opacity:1}
+summary{cursor:pointer;color:#096d65}
+details{padding:10px 16px;background:#f4f9f8}
+blockquote,.entry{border-left:3px solid #389c8e;padding:9px 13px;margin:10px 0;background:white;overflow-wrap:anywhere}
+#quote{max-height:145px;overflow:auto}
+#reply,.entry{white-space:pre-wrap}
+aside button{font-size:13px;margin:3px}
+#pop{position:fixed;z-index:5;background:white;padding:6px;box-shadow:0 4px 25px #1233}
+#paper{display:none}
+.draft-actions{display:flex;gap:5px;margin:4px 0;flex-wrap:wrap;align-items:center}
+.draft-actions button{margin:0;padding:4px 8px;white-space:nowrap}
+#discard{margin-left:auto;color:#a33131;border-color:#eacaca}
+#discard:hover{background:#fff0f0}
+dialog{width:min(620px,92vw);border:1px solid #cdd;border-radius:16px;padding:24px;color:#234}
+dialog::backdrop{background:#17304455}
+dialog label{display:block;margin:6px 0}
+dialog input[type=number]{font:inherit;width:90px}
+dialog h2{margin:0 0 12px}
+#choices{max-height:27vh;overflow:auto}
+dialog small{display:block}
+dialog textarea{font-size:14px}
+.record-time{font-size:12px;color:#63747b}
+.record-ref{background:#f1f5f6;color:#475d68;padding:8px 11px;border-left:3px solid #adbfca;border-radius:4px;margin:7px 0 12px;font-size:13px;line-height:1.7}
+.record-label{font-size:12px;font-weight:600;color:#526876;margin-bottom:3px}
+.record-title{color:#00675c;font-size:13px;font-weight:700;margin:6px 0 2px}
+.record-body{font-size:16px;line-height:1.7;margin-bottom:10px;color:#162e3e}
+.record-origin,.record-body{white-space:pre-wrap;overflow-wrap:anywhere}
+.thought-mark{border-bottom:1.5px dashed #087b70;cursor:pointer;padding-bottom:2px}
+.thought-mark:hover{background:#d9f4eb}
+@media print{
+ *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ #paper{overflow-wrap:anywhere;display:block;white-space:pre-wrap}
+ @page{margin:16mm 37mm 16mm 16mm}
+ header,aside,nav,iframe,button,#pop,a[href$=".html"]{display:none!important}
+ article{padding:0;font-size:11pt;max-width:none}
+ section{break-inside:avoid}
+ h2{break-after:avoid}
+ .space{height:54mm;background:repeating-linear-gradient(white,white 8mm,#dae4e6 8.2mm);border:1px solid #ddd}
+ img{max-height:72mm}
+ .thought-mark{border:none}
+}

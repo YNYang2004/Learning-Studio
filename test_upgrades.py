@@ -531,9 +531,66 @@ def run_batch5_tests():
     print('Batch 5 upgrades PASS')
 
 
+def run_batch6_tests():
+    import storage
+
+    assert storage.safe_course_name('AnalogCircuits') == 'AnalogCircuits'
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        old_root = studio.root
+        studio.root = root
+        studio.statefile = root / 'reading.json'
+        folder = root / 'LangCourse'
+        folder.mkdir()
+        (folder / '01-bjt.md').write_text('# 三极管偏置\n\n中文课文正文不应被界面翻译改动。\n', encoding='utf8')
+        studio.courses = folder
+        studio.remember('01-bjt.md')
+
+        srv = make_server('127.0.0.1', 0, studio.app)
+        studio.port = srv.server_port
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            origin = f'http://127.0.0.1:{studio.port}'
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path=pdf_export.find_browser())
+                page = browser.new_page()
+                page.set_default_timeout(5000)
+                errors = []
+                page.on('pageerror', lambda e: errors.append(str(e)))
+                page.goto(origin + '/')
+                page.wait_for_function("doc && doc.name === '01-bjt.md' && !restoring")
+
+                # Switch UI to English
+                page.locator('nav summary').click()
+                page.locator('#langToggle').click()
+                assert 'Open Folder' in page.locator('header').inner_text()
+                assert 'Export PDF' in page.locator('header').inner_text()
+                assert 'My Thoughts' in page.locator('#side').inner_text()
+                # Lesson content untouched
+                assert '中文课文正文不应被界面翻译改动。' in page.locator('#book').inner_text()
+
+                # Persists across reload
+                page.reload()
+                page.wait_for_function("doc && doc.name === '01-bjt.md' && !restoring")
+                assert 'Open Folder' in page.locator('header').inner_text()
+
+                # Switch back to Chinese losslessly
+                page.locator('nav summary').click()
+                page.locator('#langToggle').click()
+                assert '打开文件夹' in page.locator('header').inner_text()
+                assert '我的思考' in page.locator('#side').inner_text()
+                assert not errors, errors
+                browser.close()
+        finally:
+            srv.shutdown()
+            studio.root = old_root
+    print('Batch 6 upgrades PASS')
+
+
 if __name__ == '__main__':
     run_batch1_tests()
     run_batch2_tests()
     run_batch3_tests()
     run_batch4_tests()
     run_batch5_tests()
+    run_batch6_tests()
