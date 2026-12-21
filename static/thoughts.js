@@ -30,19 +30,14 @@ function attachments(where,text){
 function answerView(where,text){
  where.classList.add('formatted')
  // Keep math intact through Markdown parsing.
- const math=[]
- let md=text.replace(/\2[^$]+?\2|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g,m=>{
-  math.push(m);return 'LSMATH'+math.length+'END'
- })
+ const [md,math]=protectMath(text)
  where.innerHTML=DOMPurify.sanitize(marked.parse(md),{SANITIZE_NAMED_PROPS:true,FORBID_TAGS:['style','form','button','input','video','audio','svg'],FORBID_ATTR:['style','srcset']})
  for(const img of where.querySelectorAll('img')){
   const path=img.getAttribute('src')||''
   if(path.startsWith('images/'))img.replaceWith(chip(path,'![]('+path+')'))
   else img.replaceWith(document.createTextNode(img.alt))
  }
- const walk=document.createTreeWalker(where,NodeFilter.SHOW_TEXT)
- let node
- while(node=walk.nextNode())node.data=node.data.replace(/LSMATH(\d+)END/g,(m,i)=>math[i-1]||m)
+ restoreMath(where,math)
  renderMathInElement(where,{delimiters:['$$','$','\\(','\\['].map((left,i)=>({left,right:['$$','$','\\)','\\]'][i],display:i===0||i===3})),throwOnError:false})
 }
 const closedBranches=new Set()

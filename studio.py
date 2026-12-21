@@ -180,9 +180,13 @@ def index():return app.send_static_file('index.html')
 @app.get('/asset/<path:name>')
 def asset(name):
     p=(courses/name).resolve()
-    if not p.is_relative_to(courses) or p.suffix.lower() not in ['.png','.jpg','.jpeg','.webp','.html','.json','.gif']:abort(404)
+    ext=p.suffix.lower()
+    if not p.is_relative_to(courses) or ext not in ['.png','.jpg','.jpeg','.webp','.html','.json','.gif','.svg']:abort(404)
     r=send_from_directory(courses,name)
-    r.headers['Content-Security-Policy']="sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:"
+    if ext=='.svg':
+        r.headers['Content-Security-Policy']="sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+    else:
+        r.headers['Content-Security-Policy']="sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:"
     return r
 @app.post('/import-pdf')
 def import_pdf():
@@ -301,7 +305,7 @@ def api():
             if op in ('center','createTask','modifyTask'):
                 doc=read(n)
                 if doc['rev']!=d['rev']:raise ValueError('请先刷新最新课文')
-                if op=='center':return jsonify(**coop.items(p,doc),project=str(root),folder=str(p.parent))
+                if op=='center':return jsonify(**coop.items(p,doc),project=str(root),folder=str(p.parent),python=sys.executable)
                 pos=load_state()['shelves'].get(str(courses),{}).get('positions',{}).get(n)
                 if op=='modifyTask':
                     f=coop.taskfile(p.parent,d['key'])

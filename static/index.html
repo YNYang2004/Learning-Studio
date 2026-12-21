@@ -84,10 +84,26 @@ document.onmouseup=e=>{if(pop.contains(e.target)||e.target.closest("#tipCard,.ti
  selectionBlock=(start.nodeType===1?start:start.parentElement)?.closest('section')
  pop.style.left=Math.min(e.clientX,innerWidth-290)+'px';pop.style.top=Math.min(e.clientY+8,innerHeight-70)+'px';pop.hidden=false}}
 function asset(path){return '/asset/'+doc.name.split('/').slice(0,-1).concat(path).join('/')}
+function protectMath(text){
+ const math=[]
+ const md=text.replace(/(^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\2[ \t]*(?=\n|$)|`[^`\n]+`|\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)|(?<!\\)\$(?!\s)(?:\\.|[^$\\\n])+(?<!\s)\$/g,m=>{
+  if(m.startsWith('`')||m.startsWith('~')||m.startsWith('\n`')||m.startsWith('\n~'))return m
+  math.push(m);return 'LSMATH'+(math.length-1)+'END'
+ })
+ return [md,math]
+}
+function restoreMath(box,math){
+ if(!math.length)return
+ const walk=document.createTreeWalker(box,NodeFilter.SHOW_TEXT)
+ let node
+ while(node=walk.nextNode())node.data=node.data.replace(/LSMATH(\d+)END/g,(m,i)=>math[i]??m)
+}
 function markup(box,text){
- box.innerHTML=DOMPurify.sanitize(marked.parse(text),{SANITIZE_NAMED_PROPS:true})
+ const [md,math]=protectMath(text)
+ box.innerHTML=DOMPurify.sanitize(marked.parse(md),{SANITIZE_NAMED_PROPS:true})
  for(let img of box.querySelectorAll('img'))img.src=asset(img.getAttribute('src'))
- renderMathInElement(box,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false})
+ restoreMath(box,math)
+ renderMathInElement(box,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false},{left:'\\(',right:'\\)',display:false},{left:'\\[',right:'\\]',display:true}],throwOnError:false})
 }
 let previous=null
 async function removeRecord(r){

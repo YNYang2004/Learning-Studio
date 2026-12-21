@@ -40,7 +40,9 @@ el('bulk').onchange=()=>{
 }
 let context
 async function copyTask(t){
- const text=['请先读工程 '+context.project+' 下的 AGENTS.md。','学习目录已确认：'+context.folder,'教学模板：'+(t.teaching?.title||'默认')+'，读取 task 的 teaching 并按任务范围审核。','任务：'+t.action,'补充说明（以任务文件最新内容为准）：\n'+(t.instructions||'无'),'请在工程根运行以下 PowerShell 命令，核对任务和当前课文，按任务范围执行。完成后将 task 换成 done 标记完成。',`C:\\Python313\\python.exe -X utf8 studio.py --folder '${context.folder.replaceAll("'","''")}' task ${t.id}`].join('\n')
+ const py=context.python||'python'
+ const pyCmd=/[\s'"]/.test(py)?`& '${py.replaceAll("'","''")}'`:py
+ const text=['请先读工程 '+context.project+' 下的 AGENTS.md。','学习目录已确认：'+context.folder,'教学模板：'+(t.teaching?.title||'默认')+'，读取 task 的 teaching 并按任务范围审核。','任务：'+t.action,'补充说明（以任务文件最新内容为准）：\n'+(t.instructions||'无'),'请在工程根运行以下 PowerShell 命令，核对任务和当前课文，按任务范围执行。完成后将 task 换成 done 标记完成。',`${pyCmd} -X utf8 studio.py --folder '${context.folder.replaceAll("'","''")}' task ${t.id}`].join('\n')
  el('instruction').hidden=false;el('instruction').value=text
  try{await navigator.clipboard.writeText(text);el('copyStatus').textContent='指令已复制，请粘贴给 DSH 或 Codex。'}
  catch{el('instruction').select();el('copyStatus').textContent='请按 Ctrl+C 手动复制下方指令'}
