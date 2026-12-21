@@ -101,12 +101,44 @@ const EN_DICT = {
  '启用流式输出': 'Enable streaming responses',
  '附带所在段落上下文': 'Include current paragraph context',
  '附带课程教学模板': 'Include course teaching template',
- '关闭模型思考链（仅 Qwen 兼容后端）': 'Disable thinking chain (Qwen-compatible backends)'
+ '关闭模型思考链（仅 Qwen 兼容后端）': 'Disable thinking chain (Qwen-compatible backends)',
+ '立即审阅': 'Review Now',
+ '课文已局部刷新': 'Lesson refreshed in place',
+ '段落已保存': 'Paragraph saved',
+ '已将选中批注页保存为笔记': 'Selected annotation pages saved as note',
+ '请先完成编辑或保存草稿': 'Finish editing or save draft first',
+ '请先保存正文编辑': 'Save paragraph edits first',
+ '请勾选资料或填写任务说明': 'Select items or enter instructions first',
+ '写下疑问，或粘贴截图': 'Write a question or paste screenshots',
+ '搜索当前目录的课文、笔记和问答': 'Search lessons, notes, and Q&A in this course',
+ '补充说明，例如只处理紫色笔迹': 'Extra instructions, e.g. only grade exercise 2',
+ '例如：模拟电子线路 或 AnalogCircuits': 'e.g. AnalogCircuits',
+ '选择或填写父目录绝对路径': 'Choose or paste parent folder path',
+ '例如：已有大学物理电路基础，目标能独立读懂并设计常见运放信号调理电路。': 'e.g. Know Ohm and Kirchhoff laws; want to design op-amp conditioning circuits.',
+ '教学模板（可选）': 'Teaching template (optional)',
+ '使用默认教学规则': 'Use default teaching rules'
 }
 
 const origText = new WeakMap()
+const origAttr = new WeakMap()
 let uiLang = 'zh'
 try { uiLang = localStorage.getItem('ls.reader.lang') === 'en' ? 'en' : 'zh' } catch {}
+
+function translateAttrs(elNode, lang) {
+ if (!elNode || elNode.nodeType !== 1 || elNode.closest('#book,.record-body,.record-origin')) return
+ for (const attr of ['placeholder', 'data-hint']) {
+  if (!elNode.hasAttribute(attr)) continue
+  let map = origAttr.get(elNode)
+  if (!map) { map = {}; origAttr.set(elNode, map) }
+  if (!(attr in map)) {
+   if (lang === 'en') map[attr] = elNode.getAttribute(attr)
+   else continue
+  }
+  const base = map[attr]
+  const target = lang === 'en' ? translateString(base) : base
+  if (elNode.getAttribute(attr) !== target) elNode.setAttribute(attr, target)
+ }
+}
 
 function translateString(zh) {
  const trimmed = zh.trim()
@@ -128,6 +160,10 @@ function skipNode(node) {
 
 function walkTranslate(root, lang) {
  if (!root) return
+ if (root.nodeType === 1) {
+  translateAttrs(root, lang)
+  for (const elNode of root.querySelectorAll('[placeholder],[data-hint]')) translateAttrs(elNode, lang)
+ }
  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
  let node
  while (node = walker.nextNode()) {
@@ -165,6 +201,11 @@ function setLang(next) {
  document.documentElement.lang = uiLang
  langBtn.textContent = uiLang === 'en' ? '中文界面' : 'English UI'
  origText.set(langBtn.firstChild, langBtn.textContent)
+ const homeBtn = el('homeLangToggle')
+ if (homeBtn) {
+  homeBtn.textContent = uiLang === 'en' ? '中文' : 'EN'
+  if (homeBtn.firstChild) origText.set(homeBtn.firstChild, homeBtn.textContent)
+ }
  if (uiLang === 'en') {
   walkTranslate(document.body, 'en')
   langObserver.observe(document.body, { childList: true, subtree: true })

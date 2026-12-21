@@ -7,7 +7,7 @@ courseButton.className='homeSwitch'
 headerBar.querySelector('.brand').after(courseButton)
 courseHome.oncancel=e=>{if(!doc)e.preventDefault()}
 async function showHome(){
- if(editing||draft.querySelector('.uploading'))return alert('请先完成编辑或等待图片上传')
+ if(editing||draft.querySelector('.uploading'))return notify('请先完成编辑或等待图片上传')
  if(draft.value&&!saveDraft())return
  await bookmark()
  renderHome(await api('home'))
@@ -30,6 +30,8 @@ function renderHome(data){
   return node
  }
  const bar=courseHome.querySelector('.homeTop')
+ const homeLang=button(typeof uiLang!=='undefined'&&uiLang==='en'?'中文':'EN',()=>{if(typeof setLang==='function')setLang(uiLang==='zh'?'en':'zh')},bar)
+ homeLang.id='homeLangToggle'
  button('教学模板',openTemplates,bar)
  button('＋ 新建课程',openNewCourse,bar)
  button('＋ 打开文件夹',choose,bar).className='go'

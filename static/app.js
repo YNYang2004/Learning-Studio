@@ -4,10 +4,17 @@ for (let id of ['nav', 'side', 'book', 'quote', 'draft', 'reply', 'historyList',
 }
 
 let toastTimer
-function notify(msg, ms = 3200) {
+function notify(msg, ms = 3400, actionLabel = '', actionFn = null) {
  const box = el('toast')
  if (!box) return alert(msg)
- box.textContent = msg
+ box.replaceChildren(document.createTextNode(msg))
+ if (actionLabel && actionFn) {
+  const b = document.createElement('button')
+  b.className = 'toast-action'
+  b.textContent = actionLabel
+  b.onclick = () => { box.hidden = true; actionFn() }
+  box.append(b)
+ }
  box.hidden = false
  clearTimeout(toastTimer)
  toastTimer = setTimeout(() => { box.hidden = true }, ms)
@@ -28,7 +35,7 @@ async function api(op, args = {}) {
 }
 
 async function choose() {
- if (editing || draft.querySelector('.uploading') || (draft.value && !saveDraft())) return alert('请先完成编辑或保存草稿')
+ if (editing || draft.querySelector('.uploading') || (draft.value && !saveDraft())) return notify('请先完成编辑或保存草稿')
  await bookmark()
  let r = await api('choose')
  if (r.reload) location.replace('/?folder=' + encodeURIComponent(r.folder || ''))
@@ -91,7 +98,7 @@ function toggleThought() { showThought(el('composer').hidden) }
 function focusAt(t, id = '', st = null, node = null, after = id) {
  if (draft.value && (t !== anchor || after !== inlineAfter)) {
   showThought(true)
-  return alert('请先保存或删除当前草稿，再切换引用')
+  return notify('请先保存或删除当前草稿，再切换引用')
  }
  inlineAfter = after
  showThought(true)
@@ -180,13 +187,13 @@ function markup(box, text) {
 
 let previous = null
 async function removeRecord(r) {
- if (editing) return alert('请先完成正文编辑')
+ if (editing) return notify('请先完成正文编辑')
  let ids = new Set([r.id])
  for (let x of doc.records) if (ids.has(x.parent)) ids.add(x.id)
  if (!confirm('删除这条记录' + (ids.size > 1 ? '及关联的 ' + (ids.size - 1) + ' 条回答或追问' : '') + '？删除后可立即撤销。')) return
  let old = doc.rev
  doc = await api('delete', { id: r.id })
- if (doc.rev === old) return alert('删除没有生效，请重启 Learning Studio 后再试')
+ if (doc.rev === old) return notify('删除没有生效，请重启 Learning Studio 后再试')
  previous = { old, rev: doc.rev, name: doc.name }
  if (ids.has(parentID)) { parentID = ''; inlineAfter = '' }
  reply.textContent = ''
@@ -195,7 +202,7 @@ async function removeRecord(r) {
 }
 
 async function undoDelete() {
- if (editing) return alert('请先完成正文编辑')
+ if (editing) return notify('请先完成正文编辑')
  doc = await api('undo', { previous: previous.old })
  previous = null
  refreshRecords()
@@ -212,7 +219,7 @@ async function versions() {
   el('verText').textContent = result.text
   save.hidden = false
   save.onclick = async () => {
-   if (editing || draft.value) return alert('请先保存草稿')
+   if (editing || draft.value) return notify('请先保存草稿')
    if (!confirm('整篇恢复为预览版本，包括问答记录？当前版本会保留备份。')) return
    doc = await api('undo', { previous: v.rev })
    el('versionsBox').close()
@@ -222,8 +229,8 @@ async function versions() {
 }
 
 async function reloadLesson() {
- if (editing) return alert('请先保存或取消当前段落编辑，再重新加载')
- if (draft.querySelector('.uploading')) return alert('请等待截图上传完成')
+ if (editing) return notify('请先保存或取消当前段落编辑，再重新加载')
+ if (draft.querySelector('.uploading')) return notify('请等待截图上传完成')
  try {
   const prevBody = doc.body, prevFiles = JSON.stringify(doc.files || [])
   const next = await api('read', { name: doc.name })
@@ -233,6 +240,7 @@ async function reloadLesson() {
   el('stale').hidden = true
   if (sameBody) refreshRecords()
   else await redrawLesson()
+  notify('课文已局部刷新')
  } catch { location.reload() }
 }
 
@@ -272,17 +280,15 @@ async function mobileImport(input) {
    r = await submit()
   }
   if (r.error) throw Error(r.error)
-  alert(
-   (r.duplicate
-    ? '已经导入过此文件'
-    : '原件已保留，标准批注 ' + r.marks + ' 条。疑似新增笔迹页 ' + (r.diff.join(', ') || '无') + '。需人工核对页 ' + (r.review.join(', ') || '无') + '。' + (r.changed ? '课文已更新，请核对原快照。' : ''))
-   + '\n课程目录下 ' + r.folder + '\n未修改教材。可在右栏点击“批注审阅”查看，或告诉 Agent 处理此目录。'
-  )
- } catch (e) { alert('导回失败，请确认已启动新版服务。' + e.message) }
+  const summary = r.duplicate
+   ? '已导入过此平板批注文件'
+   : '已归档平板批注：标准批注 ' + r.marks + ' 条，疑似笔迹页 ' + (r.diff.join(', ') || '无') + (r.changed ? '，课文已更新请核对快照' : '')
+  notify(summary, 7000, '立即审阅', () => openReviews(r.folder))
+ } catch (e) { notify('导回失败：' + e.message, 5000) }
 }
 
 async function exportPdf(btn) {
- if (editing) return alert('请先保存正文')
+ if (editing) return notify('请先保存正文')
  btn.disabled = true
  btn.textContent = '正在生成…'
  try {
@@ -299,6 +305,7 @@ async function exportPdf(btn) {
   a.href = URL.createObjectURL(await r.blob())
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+  notify('PDF 已导出：' + filename)
  } catch (e) { alert('导出失败：' + e.message) }
  finally { btn.disabled = false; btn.textContent = '导出 PDF' }
 }
@@ -514,8 +521,8 @@ async function resumePage() {
 }
 
 async function openDoc(name, back = false) {
- if (restoring || editing || draft.querySelector('.uploading')) return alert('请先完成编辑或等待页面加载')
- if (draft.value && !saveDraft()) return alert('草稿无法自动保存，请先保存提问或笔记')
+ if (restoring || editing || draft.querySelector('.uploading')) return notify('请先完成编辑或等待页面加载')
+ if (draft.value && !saveDraft()) return notify('草稿无法自动保存，请先保存提问或笔记')
  if (!back && name !== doc?.name) rememberJump()
  await bookmark()
  restoring = true
@@ -533,7 +540,7 @@ async function openDoc(name, back = false) {
 
 async function record(kind) {
  if (editing) return
- if (draft.querySelector('.uploading')) return alert('请等待截图上传完成')
+ if (draft.querySelector('.uploading')) return notify('请等待截图上传完成')
  let text = draft.value
  if (!text.trim()) return
  doc = await api('add', { kind, text, anchor, parent: parentID, state, source })

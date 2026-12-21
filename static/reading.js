@@ -128,7 +128,7 @@ async function openLibrary(){
     const entry=document.createElement('div')
     results.append(entry)
     button(title,async()=>{
-     if(editing||draft.querySelector('.uploading'))return alert('请先完成编辑或等待图片上传')
+     if(editing||draft.querySelector('.uploading'))return notify('请先完成编辑或等待图片上传')
      library.close()
      if(doc.name!==name)await openDoc(name)
      else rememberJump()

@@ -90,7 +90,7 @@ function taskLine(t){
 }
 async function centerOpen(action=0){
  el("purpose").selectedIndex=action
- if(editing)return alert('请先保存正文编辑')
+ if(editing)return notify('请先保存正文编辑')
  await bookmark()
  const next=await api('center')
  if(context && (context.folder!==next.folder || context.lesson!==doc.name))el('extra').value=''
@@ -116,7 +116,7 @@ async function centerOpen(action=0){
 el('makeTask').onclick=async function(){
  let ids=[...document.querySelectorAll('#choices input:checked')].map(x=>x.value)
  let instructions=el('extra').value
- if(!ids.length&&!instructions.trim()&&el('purpose').selectedIndex!==3)return alert('请勾选资料或填写任务说明')
+ if(!ids.length&&!instructions.trim()&&el('purpose').selectedIndex!==3)return notify('请勾选资料或填写任务说明')
  this.disabled=true
  try{
  let t=await api('createTask',{ids,instructions,action:el('purpose').value})
