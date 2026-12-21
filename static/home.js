@@ -110,21 +110,32 @@ function openNewCourse(){
  const goalInput=document.createElement('textarea');goalInput.id='newCourseGoal';goalInput.rows=3
  goalInput.placeholder='例如：已有大学物理电路基础，目标能独立读懂并设计常见运放信号调理电路。'
  goalLabel.append(goalInput);newCourseBox.append(goalLabel)
+ const tplLabel=document.createElement('label');tplLabel.textContent='教学模板（可选）'
+ const tplSelect=document.createElement('select');tplSelect.id='newCourseTemplate'
+ tplSelect.innerHTML='<option value="">使用默认教学规则</option>'
+ tplLabel.append(tplSelect);newCourseBox.append(tplLabel)
+ api('templates').then(td=>{
+  for(const [k,item] of Object.entries(td.items||{})){
+   const opt=document.createElement('option');opt.value=k;opt.textContent=item.title;tplSelect.append(opt)
+  }
+ }).catch(()=>{})
  const actionRow=document.createElement('div')
  let createdFolder=''
  const createBtn=button('创建课程并生成提示词',async()=>{
   createBtn.disabled=true
   try{
-   const r=await api('createCourse',{name:nameInput.value,location:locSelect.value,parent:parentInput.value,goal:goalInput.value})
+   const r=await api('createCourse',{name:nameInput.value,location:locSelect.value,parent:parentInput.value,goal:goalInput.value,templateKey:tplSelect.value})
    createdFolder=r.folder
    resultArea.hidden=false
+   const tplLine=r.template?('教学模板已绑定：'+r.template.title+'，请先运行 studio.py --folder "'+r.folder+'" template 读取并按清单审核。'):''
    const promptText=[
     '工程目录：'+r.project,
     '我确认的课程保存目录：'+r.folder,
     '请先阅读工程目录下的 AGENTS.md，所有学习资料均保存在上述课程目录，不写入工程其他区域。',
+    tplLine,
     '我想系统学习「'+r.title+'」。'+(r.goal?('我的已有基础与目标：'+r.goal):''),
     '请先完善目录内已有的 00-课程地图与进度.md 列出分阶段学习路线，本次只生成第一课并保存为 01-开篇.md，图和实验均使用相对路径并按 teaching/review.md 核对实际图片，课末留一道练习等我作答。'
-   ].join('\n')
+   ].filter(Boolean).join('\n')
    promptBox.value=promptText
    createdPath.textContent='已创建课程目录：'+r.folder
    copyStatus.textContent=''

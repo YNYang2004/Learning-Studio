@@ -587,6 +587,116 @@ def run_batch6_tests():
     print('Batch 6 upgrades PASS')
 
 
+def run_batch7_tests():
+    import subprocess
+    import mobile
+
+    with TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        old_root = studio.root
+        studio.root = root
+        studio.statefile = root / 'reading.json'
+        seed = root / 'courses' / 'seed'
+        seed.mkdir(parents=True)
+        lesson = seed / '01-base.md'
+        lesson.write_text('# 测试底课\n\n基础内容。\n', encoding='utf8')
+        studio.courses = seed
+        studio.remember('01-base.md')
+
+        # 1. Test MCP server over Content-Length (LSP) framing
+        proc = subprocess.Popen(
+            [sys.executable, '-X', 'utf8', 'mcp_server.py'],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            cwd=str(Path(__file__).resolve().parent),
+        )
+        try:
+            def lsp_rpc(payload):
+                raw = json.dumps(payload, ensure_ascii=False).encode('utf8')
+                proc.stdin.write(f'Content-Length: {len(raw)}\r\n\r\n'.encode('ascii') + raw)
+                proc.stdin.flush()
+                headers = {}
+                while True:
+                    line = proc.stdout.readline()
+                    if line in (b'\r\n', b'\n', b''):
+                        break
+                    k, v = line.split(b':', 1)
+                    headers[k.strip().lower()] = v.strip()
+                length = int(headers[b'content-length'])
+                return json.loads(proc.stdout.read(length).decode('utf8'))
+
+            init = lsp_rpc({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {}})
+            assert init['result']['serverInfo']['name'] == 'learning-studio'
+            listed = lsp_rpc({'jsonrpc': '2.0', 'id': 2, 'method': 'tools/call', 'params': {'name': 'learning_list_lessons', 'arguments': {'folder': str(seed)}}})
+            list_data = json.loads(listed['result']['content'][0]['text'])
+            assert list_data['files'] == ['01-base.md']
+        finally:
+            proc.stdin.close()
+            proc.wait(timeout=5)
+
+        # Prepare returned PDF for toast action button test
+        doc = studio.read('01-base.md', seed)
+        raw_pdf = pdf_export.make_pdf(seed, Path(studio.app.static_folder), doc, [])
+        archived = mobile.archive(lesson, doc, raw_pdf, [], None)
+        with fitz.open(stream=archived, filetype='pdf') as pdf:
+            pdf[0].add_text_annot((80, 120), '快速审阅测试批注')
+            returned = pdf.tobytes()
+
+        srv = make_server('127.0.0.1', 0, studio.app)
+        studio.port = srv.server_port
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            origin = f'http://127.0.0.1:{studio.port}'
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(executable_path=pdf_export.find_browser())
+                page = browser.new_page()
+                page.set_default_timeout(5000)
+                errors = []
+                page.on('pageerror', lambda e: errors.append(str(e)))
+
+                # 2. Test Home language toggle + placeholder/data-hint translation + New Course template binding
+                page.goto(origin + '/?home')
+                page.locator('#courseHome').wait_for()
+                page.locator('#homeLangToggle').click()
+                assert 'Templates' in page.locator('#courseHome .homeTop').inner_text()
+                assert '+ New Course' in page.locator('#courseHome .homeTop').inner_text()
+                # Toggle back to Chinese
+                page.locator('#homeLangToggle').click()
+                assert '教学模板' in page.locator('#courseHome .homeTop').inner_text()
+
+                page.locator('#courseHome').get_by_role('button', name='＋ 新建课程', exact=True).click()
+                page.locator('#newCourseTemplate option[value="paper"]').wait_for(state='attached')
+                page.locator('#newCourseName').fill('TemplateBoundCourse')
+                page.locator('#newCourseTemplate').select_option('paper')
+                page.locator('#newCourseBox').get_by_role('button', name='创建课程并生成提示词', exact=True).click()
+                page.locator('#starterPrompt').wait_for()
+                bound_dir = root / 'courses' / 'TemplateBoundCourse'
+                assert (bound_dir / '.learning-template.json').is_file()
+                assert '教学模板已绑定' in page.locator('#starterPrompt').input_value()
+
+                # 3. Test non-blocking toast with inline Review button on PDF import + placeholder translation
+                page.goto(origin + f'/?folder={seed}')
+                page.wait_for_function("doc && doc.name === '01-base.md' && !restoring")
+                page.locator('nav summary').click()
+                page.locator('#langToggle').click()
+                assert page.locator('#draft').get_attribute('data-hint') == 'Write a question or paste screenshots'
+                page.locator('#langToggle').click()
+                assert page.locator('#draft').get_attribute('data-hint') == '写下疑问，或粘贴截图'
+
+                page.locator('#mobilePdf').set_input_files(dict(name='ret.pdf', mimeType='application/pdf', buffer=returned))
+                page.locator('#toast .toast-action').wait_for()
+                page.locator('#toast .toast-action').click()
+                page.locator('#reviewBox').wait_for()
+                assert '快速审阅测试批注' in page.locator('#reviewPages').inner_text()
+                assert not errors, errors
+                browser.close()
+        finally:
+            srv.shutdown()
+            studio.root = old_root
+    print('Batch 7 upgrades PASS')
+
+
 if __name__ == '__main__':
     run_batch1_tests()
     run_batch2_tests()
@@ -594,3 +704,4 @@ if __name__ == '__main__':
     run_batch4_tests()
     run_batch5_tests()
     run_batch6_tests()
+    run_batch7_tests()
