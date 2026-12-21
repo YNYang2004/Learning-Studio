@@ -4,6 +4,44 @@ from flask import Flask,request,jsonify,abort,send_from_directory
 import requests, subprocess, collaboration as coop
 from tools import ports, explorer_window
 import teaching_templates as templates
+def safe_course_name(name):
+    name=(name or '').strip()
+    if not name or len(name)>80 or name in ('.','..') or re.search(r'[<>:"/\\|?*\x00-\x1f]',name) or name.endswith(('.',' ')):
+        raise ValueError('课程文件夹名称无效，请避免路径符号、特殊字符或以点号空格结尾')
+    return name
+
+def create_course_folder(name,location='courses',parent_path='',goal=''):
+    clean=safe_course_name(name)
+    project=Path(__file__).resolve().parent
+    allowed_project=(project/'courses').resolve()
+    if location=='courses':
+        base=root/'courses'
+        base.mkdir(parents=True,exist_ok=True)
+        if base.resolve()!=base:raise ValueError('courses 目录不能是符号链接')
+        parent=base
+    else:
+        if not (parent_path or '').strip():raise ValueError('请先选择存放课程的父目录')
+        parent=Path(parent_path).expanduser().resolve(strict=True)
+        if not parent.is_dir():raise ValueError('父目录不存在')
+    target=parent/clean
+    resolved_target=target.resolve(strict=False)
+    if project.is_relative_to(resolved_target) or (resolved_target.is_relative_to(project) and not resolved_target.is_relative_to(allowed_project)):
+        raise ValueError('工程内部只能在 courses 学习区新建课程，禁止写入代码目录或工程上级')
+    if os.path.lexists(target):raise ValueError('同名课程文件夹已存在，请换一个名称或直接打开文件夹')
+    target.mkdir()
+    goal_text=(goal or '').strip() or '待与 Agent 确认具体目标与起点'
+    map_file=target/'00-课程地图与进度.md'
+    map_file.write_text(
+        f'# {clean} · 课程地图与进度\n\n'
+        f'- 课程目录：`{clean}`\n'
+        f'- 学习背景与目标：{goal_text}\n'
+        f'- 当前状态：已创建初始目录，等待生成第一课\n\n'
+        f'## 学习路线\n\n'
+        f'请将“新建课程”窗口生成的开课提示词粘贴给文件型 Agent，由 Agent 阅读工程 `AGENTS.md` 后完善本路线并生成第一课 `01-...md`。\n',
+        encoding='utf8',
+    )
+    return target,'00-课程地图与进度.md',clean,goal_text
+
 def validate_folder(folder):
     f=Path(folder).expanduser().resolve(strict=True)
     project=Path(__file__).resolve().parent
@@ -214,6 +252,18 @@ def api():
             r=requests.get(ports.endpoint(d['value'])+'models',timeout=5)
             r.raise_for_status()
             return jsonify(model=r.json()['data'][0]['id'])
+        if op=='pickParent':
+            chosen=select_folder()
+            return jsonify(path=chosen or '')
+        if op=='createCourse':
+            with lock:
+                target,lesson_name,clean_title,goal_text=create_course_folder(
+                    d.get('name'),d.get('location','courses'),d.get('parent',''),d.get('goal','')
+                )
+                courses=target
+                remember(lesson_name)
+                return jsonify(ok=True,folder=str(target),project=str(root),python=sys.executable,
+                               lesson=lesson_name,title=clean_title,goal=goal_text,template=templates.bound(target))
         if op in ('home','pinCourse','forgetCourse','openCourse','choose'):
             chosen=None
             if op=='choose':
@@ -317,7 +367,7 @@ def api():
                     coop.write(f,t)
                     return jsonify(t)
                 return jsonify(coop.create(p,doc,d,pos,templates.bound(courses)))
-            if op=='revision':return jsonify(rev=digest(p.read_bytes()))
+            if op=='revision':return jsonify(rev=digest(p.read_bytes()),files=files())
             if op=='versions':
                 hist=p.parent/'.learning-history'/digest(n.encode())
                 if hist.resolve()!=hist:raise ValueError('历史路径无效')

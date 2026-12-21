@@ -17,7 +17,7 @@ button,select,textarea{font:inherit;color:inherit;border:1px solid #d5e2e0;borde
 </style><link rel="stylesheet" href="/static/thoughts.css"><link rel="stylesheet" href="/static/help.css"><link rel="stylesheet" href="/static/reader.css"><link rel="stylesheet" href="/static/home.css">
 <header><div class="brand"><img src="/static/logo.jpg" alt=""><strong>Learning Studio</strong><button aria-label="课程目录" onclick="togglePane(nav)">☰</button></div><button onclick="choose()">打开文件夹</button><button id="revealCourse" onclick="api('revealCourse').catch(()=>{})">在资源管理器中打开</button><select id="depth"><option>速成</option><option selected>标准</option><option>深入</option></select><button id="expand">全部展开</button><button onclick="exportPdf(this)">导出 PDF</button><button onclick="el('mobilePdf').click()">导回批注</button><input type="file" hidden id="mobilePdf" accept=".pdf" onchange="mobileImport(this)"><button onclick="centerOpen()">Agent 协作</button><button onclick="togglePane(side)">思考栏</button></header>
 <dialog id="versionsBox" style="width:min(800px,95vw);border:1px solid #cdd;border-radius:12px"><button onclick="el('versionsBox').close()">关闭</button>　历史版本 · 仅供预览，恢复前会备份当前文件<div id="versionsList" style="max-height:22vh;overflow:auto"></div><pre id="verText" style="max-height:45vh;white-space:pre-wrap;overflow:auto"></pre><button hidden id="restoreVersion">恢复此版本</button></dialog>
-<div id="stale" hidden style="position:fixed;bottom:16px;left:25%;z-index:8;background:#fff5d2;padding:12px">磁盘上的课程已变化。请先复制未保存的文字。<button onclick="location.reload()">重新加载</button></div>
+<div id="stale" hidden style="position:fixed;bottom:16px;left:25%;z-index:8;background:#fff5d2;padding:12px">磁盘上的课程已变化。请先复制未保存的文字。<button onclick="reloadLesson()">重新加载</button></div>
 <main><nav id="nav"></nav><article><div id="book"></div><div id="paper"></div></article>
 <aside id="side"><div style="display:flex;align-items:center;justify-content:space-between"><b>我的思考</b><button id="newThought" aria-controls="composer" aria-expanded="false" onclick="toggleThought()">＋ 新建思考</button></div><div id="composer" hidden><div id="quote">选中正文即可提问</div><div contenteditable="true" role="textbox" aria-label="思考草稿" id="draft" data-hint="写下疑问，或粘贴截图"></div><div class="draft-actions"><button class="go" onclick="record('Q')">保存提问</button><button onclick="instant(false)">立即回答</button><button onclick="record('N')">记笔记</button><button id="discard" onclick="discardDraft()">删除草稿</button></div></div><div id="reply"></div><div id="actions" hidden><button onclick="follow()">继续追问</button></div><hr><button hidden id="undoBtn" onclick="undoDelete()">撤销删除</button><button onclick="versions()">历史版本</button><div id="historyList"></div></aside></main>
 <div id="pop" hidden><button onclick="pick()">提问 / 批注</button><button onclick="if(pick())instant(true)">快速解释</button></div>
@@ -137,13 +137,31 @@ async function versions(){
  }
  },list)
 }
+async function reloadLesson(){
+ if(editing)return alert('请先保存或取消当前段落编辑，再重新加载')
+ if(draft.querySelector('.uploading'))return alert('请等待截图上传完成')
+ try{
+  const prevBody=doc.body,prevFiles=JSON.stringify(doc.files||[])
+  const next=await api('read',{name:doc.name})
+  if(parentID&&!next.records.some(r=>r.id===parentID)){parentID='';inlineAfter=''}
+  const sameBody=next.body===prevBody&&JSON.stringify(next.files||[])===prevFiles
+  doc=next
+  el('stale').hidden=true
+  if(sameBody)refreshRecords()
+  else await redrawLesson()
+ }catch{location.reload()}
+}
 setInterval(async()=>{
  if(!doc||doc.workspace==='pdf'||document.hidden)return
  let current=doc
  try{
- let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'revision',workspace:doc.workspace,name:doc.name})})
- let data=await res.json()
- if(current===doc)el('stale').hidden=data.rev===doc.rev
+  let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op:'revision',workspace:doc.workspace,name:doc.name})})
+  let data=await res.json()
+  if(current===doc){
+   const changed=data.rev!==doc.rev
+   const filesChanged=Array.isArray(data.files)&&JSON.stringify(data.files)!==JSON.stringify(doc.files||[])
+   el('stale').hidden=!(changed||filesChanged)
+  }
  }catch{}
 },5000)
 async function mobileImport(input){
