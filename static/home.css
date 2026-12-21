@@ -32,3 +32,14 @@ body:has(#courseHome[open]){overflow:hidden}
  .shelf{padding-top:16px}
 }
 @media print{#courseHome{display:none}}
+
+#templatePanel{box-sizing:border-box;width:min(780px,95vw);max-height:90dvh;padding:clamp(16px,4vw,32px);border:0;border-radius:18px;color:#173b41;background:white;line-height:1.65;overflow-wrap:anywhere;overscroll-behavior:contain}
+#templatePanel::backdrop{background:#102d3870}
+#templatePanel>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #e2eceb}
+#templatePanel :is(h2,strong){margin:0 auto 0 0}
+#templatePanel h3{font-size:16px;color:#00695e;margin-bottom:4px}
+#templatePanel :is(p,small){display:block;color:#526a70;margin:10px 0;font-size:14px}
+#templatePanel :is(textarea,pre,select){box-sizing:border-box;width:100%;height:auto;max-width:100%;padding:12px;border:1px solid #cfdfdc;border-radius:10px;background:#f5faf9;font:14px/1.7 inherit;color:inherit;margin:8px 0;white-space:pre-wrap;resize:vertical}
+#templatePanel textarea{font:15px/1.6 system-ui}
+#templatePanel .primary{background:#00695e;color:white}
+@media(max-width:660px){.homeTop{flex-wrap:wrap}}

@@ -30,7 +30,8 @@ function renderHome(data){
   return node
  }
  const bar=courseHome.querySelector('.homeTop')
- button('＋ 打开学习文件夹',choose,bar).className='go'
+ button('教学模板',openTemplates,bar)
+ button('＋ 打开文件夹',choose,bar).className='go'
  if(doc)button('返回阅读',()=>courseHome.close(),bar)
  function pin(item,where){
   const b=button(item.pinned?'取消固定':'固定',async()=>{

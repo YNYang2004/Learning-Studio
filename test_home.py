@@ -50,6 +50,13 @@ with TemporaryDirectory() as tmp,sync_playwright() as pw:
     page.locator('.coursePins b').click()
     page.wait_for_function("doc?.name==='02.md'&&!restoring && scrollY===640")
     assert studio.courses==paths[7] and len(recent())==5
+    from unittest.mock import patch
+    with patch('studio.explorer_window.reveal') as launch:
+        with page.expect_response(lambda r:r.url.endswith('/api') and 'revealCourse' in (r.request.post_data or '')) as response:
+            page.locator('#revealCourse').click()
+        assert response.value.ok
+        launch.assert_called_once_with(paths[7])
+        assert page.evaluate('doc.name')=='02.md'
     page.locator('.homeSwitch').click()
     page.locator('.coursePins .courseRow button').last.click()
     page.locator('.coursePins .courseRow').wait_for(state='detached')

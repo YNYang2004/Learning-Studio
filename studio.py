@@ -2,7 +2,8 @@ from pathlib import Path
 import re, json, hashlib, uuid, time, threading, sys, os
 from flask import Flask,request,jsonify,abort,send_from_directory
 import requests, subprocess, collaboration as coop
-from tools import ports
+from tools import ports, explorer_window
+import teaching_templates as templates
 def validate_folder(folder):
     f=Path(folder).expanduser().resolve(strict=True)
     project=Path(__file__).resolve().parent
@@ -11,7 +12,7 @@ def validate_folder(folder):
         raise ValueError('工程内部只能选择 courses 学习区，禁止选择代码目录或工程上级')
     return f
 def select_folder():
-    code="import tkinter as t;from tkinter import filedialog;w=t.Tk();w.withdraw();w.attributes('-topmost',True);print(filedialog.askdirectory(parent=w,title='打开学习文件夹',mustexist=True))"
+    code="import tkinter as t;from tkinter import filedialog;w=t.Tk();w.withdraw();w.attributes('-topmost',True);print(filedialog.askdirectory(parent=w,title='打开文件夹',mustexist=True))"
     return subprocess.check_output([sys.executable,'-X','utf8','-c',code],encoding='utf8').strip()
 
 root=Path(__file__).resolve().parent
@@ -198,6 +199,8 @@ def api():
     d=request.get_json()
     try:
         op=d['op']
+        if op=='templates':
+            with lock:return jsonify(templates.handle(courses,statefile,d))
         if op=='config':return jsonify(model=ports.get('model'),reader=port)
         if op in ('testModel','saveModel'):
             if ports.number(d['value'])==port:raise ValueError('不能使用当前阅读器端口')
@@ -263,12 +266,19 @@ def api():
                     msg=content
             resp=requests.post(url+'chat/completions',allow_redirects=False,json=dict(model=model,messages=[dict(role='user',content=msg)],max_tokens=1200,chat_template_kwargs=dict(enable_thinking=False)),timeout=100)
             return jsonify(answer=resp.json()['choices'][0]['message']['content'])
+        if op=='revealCourse':
+            with lock:
+                target=courses
+                if d.get('workspace')!=str(target) or validate_folder(target)!=target:
+                    raise ValueError('学习目录已变化，请刷新后重试')
+            explorer_window.reveal(target)
+            return jsonify(ok=True)
         with lock:
             if d.get('workspace') and d['workspace']!=str(courses):raise ValueError('已切换目录，旧页面请刷新')
             if op!='read' and not d.get('workspace'):raise ValueError('缺少目录标识')
             if op=='read':
                 names=files()
-                if not names:raise ValueError('当前文件夹没有课程，请打开学习文件夹')
+                if not names:raise ValueError('当前文件夹没有课程，请打开文件夹')
                 shelf=load_state()['shelves'].get(str(courses),{})
                 if not n:n=shelf.get('last') if shelf.get('last') in names else names[0]
                 data=read(n)
@@ -302,7 +312,7 @@ def api():
                     else:t['instructions']=d['instructions']
                     coop.write(f,t)
                     return jsonify(t)
-                return jsonify(coop.create(p,doc,d,pos))
+                return jsonify(coop.create(p,doc,d,pos,templates.bound(courses)))
             if op=='revision':return jsonify(rev=digest(p.read_bytes()))
             if op=='versions':
                 hist=p.parent/'.learning-history'/digest(n.encode())
@@ -367,6 +377,9 @@ if __name__=='__main__':
             raise
         webbrowser.open(f'http://127.0.0.1:{port}/'+('' if globals().get('explicit') else '?home'))
         server.serve_forever()
+    elif sys.argv[1]=='template':
+        if not globals().get('explicit'):resume_folder()
+        print(json.dumps(templates.bound(courses),ensure_ascii=False,indent=2))
     elif sys.argv[1]=='current':
         if not globals().get('explicit'):resume_folder()
         shelf=load_state()['shelves'].get(str(courses),{})

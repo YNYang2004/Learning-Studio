@@ -11,7 +11,8 @@ const tips={
 '历史版本':'预览本课由阅读器保存的旧版本。恢复包括正文和全部问答，当前文件会先备份。',
 '导回批注':'选择本课导出后在平板上写过的 PDF。自动匹配页脚编号，保存原件、标准批注与疑似笔迹区域。不会覆盖课文或解释颜色。',
 '☰':'显示或收起左侧课程目录。收起后正文会获得更多阅读空间。',
-'打开学习文件夹':'选择包含 Markdown 课文的本地文件夹。阅读器会记住目录和阅读位置，不会移动课程文件。切换前会尝试保存思考草稿，回到原课可恢复。',
+'在资源管理器中打开':'在 Windows 文件资源管理器中打开当前学习仓库的根目录，不切换课程或阅读位置。',
+'打开文件夹':'切换到另一个学习仓库。选择包含 Markdown 课文的本地文件夹。阅读器会记住目录和阅读位置，不会移动课程文件。切换前会尝试保存思考草稿，回到原课可恢复。',
 '全部展开':'切换到深入视图，展开本课已有的讲解和推导。不会调用模型或改写教材。可用左侧深度菜单重新折叠。',
 '导出 PDF':'直接下载当前课程的彩色 PDF，保留已展开的内容、静态图和已保存的思考记录。交互实验不能在 PDF 中运行。分享前请检查个人记录。',
 '思考栏':'打开或收起右侧的提问、笔记和历史记录。收起不会删除内容。停止输入两秒后自动保存思考草稿。',
@@ -40,7 +41,7 @@ function closeTip(){
 }
 function addTip(b){
  const label=b.textContent.trim()
- if(!Object.hasOwn(tips,label)||b.querySelector('.tip')||b.closest('nav'))return
+ if(!Object.hasOwn(tips,label)||b.querySelector('.tip')||b.closest('nav,#templatePanel'))return
  const h=document.createElement('span')
  h.className='tip';h.tabIndex=0;h.setAttribute('role','button')
  h.setAttribute('aria-label',label+'的说明');h.setAttribute('aria-expanded','false')

@@ -33,15 +33,15 @@ def items(p,doc):
         t=load(file)
         if t['lesson']==p.name:tasks.append(t)
     return dict(options=options,tasks=sorted(tasks,key=lambda t:t['created'],reverse=True))
-def create(p,doc,d,position):
+def create(p,doc,d,position,teaching=None):
     existing=items(p,doc)
     valid={x['id'] for x in existing['options']}
     for t in existing['tasks']:
         if (t['status']=='待处理' and t['revision']==doc['rev'] and t['action']==d['action']
-            and set(t['selected'])==set(d['ids']) and t['instructions']==d['instructions']):
+            and t.get('teaching')==teaching and set(t['selected'])==set(d['ids']) and t['instructions']==d['instructions']):
             return dict(t,reused=True)
     if set(d['ids'])-valid:raise ValueError('选项已变化，请重新打开')
-    task=dict(id='LS-'+uuid.uuid4().hex[:16],lesson=p.name,revision=doc['rev'],position=position,
+    task=dict(teaching=teaching,id='LS-'+uuid.uuid4().hex[:16],lesson=p.name,revision=doc['rev'],position=position,
               action=d['action'],instructions=d['instructions'],selected=d['ids'],status='待处理',created=time.time())
     directory(p).mkdir(exist_ok=True)
     write(taskfile(p.parent,task['id']),task)

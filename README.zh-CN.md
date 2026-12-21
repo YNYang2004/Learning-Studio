@@ -79,3 +79,9 @@ Agent 协作流程为在协作中心选择本课资料与操作，创建并复�
 ## 许可证
 
 项目原创代码采用 [Apache License 2.0](LICENSE)。随附的 [KaTeX](licenses/katex.txt)、[Marked](licenses/marked.md)、[Mermaid](licenses/mermaid.txt) 与 [DOMPurify](licenses/dompurify.txt) 保留各自许可与版权声明，DOMPurify 同时提供 Apache 2.0 许可。
+
+## 教学模板
+
+首页 → 教学模板 → 用 AI 创建。描述学习场景，选先问卷或先粗稿，复制引导词至自己的 AI 对话。用选项字母回答，确认草稿后复制定稿，通过“导入 AI 定稿”或“手动创建 / 导入”粘贴或打开 UTF-8 Markdown。核对后保存，在目标课程首页确认当前目录并绑定。已有文献精读模板可直接绑定或复制编辑。查看模板可导出 Markdown。
+
+首行写 # 名称，后续自由描述教学方法，每条审核项以 `- [ ] ` 开头。个人库保存在 %LOCALAPPDATA%\Learning Studio\templates.json，课程副本为 .learning-template.json。更新库后重新绑定才会改变课程。分享前检查副本及任务中的个人偏好。Agent 协作任务读取创建时的副本，直接开课时请让 Agent 先读工程 AGENTS.md 并指定学习目录。审核由 Agent 按清单执行，程序不判定科学结论。即时问答暂不继承模板。
