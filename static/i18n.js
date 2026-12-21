@@ -78,6 +78,14 @@ const EN_DICT = {
  '移除': 'Remove',
  '新标签': 'New Tab',
  '新建课程': 'New Course',
+ '自动创建独立课程目录与 00-课程地图与进度.md，并生成可直接粘贴给 Agent 的开课提示词。': 'Create a course folder, a Markdown course map and progress tracker, and a prompt to paste into your agent.',
+ '课程名称（将作为文件夹名）': 'Course name (also used as the folder name)',
+ '存放位置': 'Save location',
+ '工程私人学习区（courses/）': 'Private courses folder (courses/)',
+ '自定义外部父目录': 'Custom parent folder',
+ '已有基础与学习目标（可选）': 'Background and learning goals (optional)',
+ '草稿待保存…': 'Saving draft…',
+ '草稿已保存到此浏览器': 'Draft saved in this browser',
  '创建课程并生成提示词': 'Create Course & Prompt',
  '复制开课提示词': 'Copy Starter Prompt',
  '进入课程': 'Open Course',
@@ -155,6 +163,7 @@ function translateString(zh) {
 function skipNode(node) {
  const parent = node.parentElement
  if (!parent) return true
+ if (parent.matches('#book section > button.edit')) return false
  return !!parent.closest('#book,.record-body,.record-origin,#verText,#starterPrompt,#instruction,script,style')
 }
 
@@ -173,9 +182,16 @@ function walkTranslate(root, lang) {
    else continue
   }
   const base = origText.get(node)
-  const target = lang === 'en' ? translateString(base) : base
+  const target = lang === 'en' ? translateNode(node, base) : base
   if (node.data !== target) node.data = target
  }
+}
+
+function translateNode(node, base) {
+ if (node.parentElement?.id === 'quote' && base.startsWith('实验快照 · {')) {
+  return base.replace(/^实验快照/, 'Experiment snapshot')
+ }
+ return translateString(base)
 }
 
 const langObserver = new MutationObserver(records => {
@@ -185,7 +201,7 @@ const langObserver = new MutationObserver(records => {
    if (n.nodeType === 1) walkTranslate(n, 'en')
    else if (n.nodeType === 3 && !skipNode(n)) {
     if (!origText.has(n)) origText.set(n, n.data)
-    const t = translateString(origText.get(n))
+    const t = translateNode(n, origText.get(n))
     if (n.data !== t) n.data = t
    }
   }
