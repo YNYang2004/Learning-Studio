@@ -120,7 +120,11 @@ The reader interface defaults to Chinese and can be switched to English via the 
 
 ![At 20 μH the current reaches 2.50 A. The question asks how long it would take to reach 5 A.](docs/screenshots/experiment-en.png)
 
+<<<<<<< HEAD
 The screenshots use an English adaptation of the bundled Chinese lesson.
+=======
+The screenshots use an English adaptation of the bundled Chinese lesson. Some interface labels remain in Chinese.
+>>>>>>> b5a325dbac199fab454d40cf6058109ee40e4f92
 
 1. On first launch, `examples/demo` is copied into the private directory `courses/demo`. If that folder already exists, it is skipped without overwriting any files.
 2. Open `01-inductor-current.md`, adjust the experiment parameters, and observe the current curve. Select any passage in the text to write a question or note.
