@@ -344,6 +344,7 @@ function draw(preserve = false) {
  nav.innerHTML = '<b>课程目录</b>'
  nav.title = doc.workspace
  button('学习中心 · 搜索', openLibrary, nav)
+ button('知识图谱', openKnowledgeGraph, nav).id = 'openGraph'
  nav.append(preferences)
  const ordered = [...doc.files.filter(isMapFile), ...doc.files.filter(f => !isMapFile(f))]
  for (let f of ordered) {
@@ -356,6 +357,8 @@ function draw(preserve = false) {
  }
  updateNavBadges()
  nav.append(document.createElement('hr'))
+ const linkLesson = readerLinks(doc)
+ const linkPDF = pdfLinker(doc)
  let pos = 0
  for (let tok of marked.lexer(doc.body.replaceAll('\r\n', '\n'))) {
   let start = pos; pos += tok.raw.length; let end = pos
@@ -370,6 +373,8 @@ function draw(preserve = false) {
    let inner = document.createElement('div'); markup(inner, match[3]); d.append(inner)
    box.append(d)
   } else markup(box, tok.raw)
+  linkPDF(box)
+  linkLesson(box)
   let h = box.querySelector('h2')
   if (h && book.dataset.exercise) { let area = document.createElement('div'); area.className = 'space'; box.before(area); delete book.dataset.exercise }
   if (h) button(h.textContent, () => { rememberJump(); box.scrollIntoView(); if (narrow.matches) nav.hidden = true }, nav)

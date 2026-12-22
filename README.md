@@ -218,3 +218,11 @@ After installing dependencies and Chrome, run the test scripts from the reposito
 ## License
 
 Original project code is licensed under [Apache License 2.0](LICENSE). Bundled third-party libraries [KaTeX](licenses/katex.txt), [Marked](licenses/marked.md), [Mermaid](licenses/mermaid.txt), and [DOMPurify](licenses/dompurify.txt) retain their respective licenses and copyright notices; DOMPurify is also available under Apache 2.0.
+
+## Knowledge graph
+
+Choose **Knowledge graph** in the course sidebar. Links in lesson bodies such as `[Review](../Basics/Circuits.md)` and `[[Circuits|Review]]` connect lessons. Use explicit relative paths for duplicate names. The reader resolves wiki links by filename or path in prose and tables. Press Alt + Left to return. Select a node to inspect backlinks and outgoing links, open its lesson, or switch to the one-hop local graph. Dashed lines show optional sections. Drag to move nodes or pan, scroll to zoom. Reopening rebuilds the graph from disk without saving positions or indexing discussion records.
+
+## Build a graph from PDFs
+
+Point a local AI agent to this project's AGENTS.md and the selected documents. Follow [the graph workflow](teaching/knowledge-graph.md). Run `python -X utf8 pdf_sources.py --folder "graph folder" --index "slides.pdf"` to register a PDF and create a clickable page index. Omit --index for an existing index. After moving folders, register the files again. Use `[[slides.pdf#page=36]]` or `[[slides.pdf]] p36-54, p68` to open the original in a browser PDF viewer.

@@ -1,0 +1,33 @@
+#knowledgeGraph{width:min(1200px,95vw);height:88vh;max-height:94vh;padding:0;overflow:hidden;background:#fff;color:#193e46}
+#knowledgeGraph[open]{display:flex;flex-direction:column}
+.kg-tools,.kg-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.kg-tools{padding:12px 16px;border-bottom:1px solid #dce7e9}
+.kg-tools strong{margin-right:auto;font-size:18px}
+.kg-tools input[type=search]{border:1px solid #cadadd;border-radius:8px;padding:8px;width:180px}
+.kg-body{display:flex;flex:1;min-height:0}
+.kg-stage{flex:1;min-width:0;position:relative;background:radial-gradient(#dce6ea 1px,transparent 1px) 0 0/20px 20px,#f6fafb}
+.kg-stage svg{position:absolute;inset:0;cursor:grab;touch-action:none;user-select:none}
+.kg-stage line{stroke:#b5cbd2;stroke-width:1.5}
+.kg-stage line.active{stroke:#379c94;stroke-width:2}
+.kg-stage circle{fill:#63859b;stroke:white;stroke-width:2}
+.kg-stage .selected circle{fill:#e48335;stroke:#ffe1bc;stroke-width:5}
+.kg-stage .neighbor circle{fill:#13867d}
+.kg-stage .section circle{fill:#9687be}
+.kg-stage text{font:13px system-ui;fill:#244553;paint-order:stroke;stroke:#f6fafb;stroke-width:4px}
+.kg-stage .dim{opacity:.16}
+.kg-stage g g{cursor:pointer}
+.kg-stage g g:hover text,.kg-stage .selected text{font-weight:bold}
+.kg-controls{position:absolute;bottom:12px;left:12px}
+.kg-info{width:24%;overflow:auto;padding:18px;border-left:1px solid #dce7e9;overflow-wrap:anywhere}
+.kg-info small,.kg-info p{color:#59727b;font-size:13px;line-height:1.6;margin:8px 0}
+.kg-info h4{margin:20px 0 6px}
+.kg-info button{display:block;width:100%;text-align:left;white-space:normal;margin-bottom:4px}
+.kg-info button.kg-open{background:#126e68;color:white;text-align:center}
+@media(max-width:700px){.kg-body{flex-direction:column}.kg-info{width:auto;height:28%;border-top:1px solid #dae6ea;padding:10px}.kg-tools{padding:6px;gap:4px}}
+
+#book a.lesson-link{color:#116d80;text-decoration:underline;text-decoration-color:#73b5c1;text-underline-offset:3px}
+#book a.lesson-link:hover{background:#d8edef;color:#134657;border-radius:3px}
+.night #book a.lesson-link{color:#87dfed}
+#book section>table{border-collapse:collapse;margin:1em 0;max-width:100%}
+#book section>table :is(th,td){padding:.42em .8em;text-align:left;border-bottom:1px solid #8baab54d}
+#book section>table th{background:#589baa16}

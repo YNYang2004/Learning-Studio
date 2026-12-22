@@ -4,6 +4,7 @@ from flask import Flask,Response,request,jsonify,abort,send_from_directory,strea
 import requests, subprocess, collaboration as coop, storage, model_client, cli as studio_cli
 from tools import ports, explorer_window
 import teaching_templates as templates
+import pdf_sources
 
 safe_course_name=storage.safe_course_name
 validate_folder=storage.validate_folder
@@ -147,6 +148,21 @@ def local():
     if request.method=='POST' and request.headers.get('Origin')!=f'http://127.0.0.1:{port}':abort(403)
 @app.get('/')
 def index():return app.send_static_file('index.html')
+@app.get('/source-pdf/<name>')
+def source_pdf(name):
+    if not request.args.get('ws'):abort(404)
+    try:
+        with lock:
+            ws=resolve_workspace(request.args['ws'])
+            path=pdf_sources.sources(statefile,ws).get(name)
+    except (OSError,ValueError):abort(404)
+    if not path:abort(404)
+    response=send_from_directory(path.parent,path.name,mimetype='application/pdf',conditional=True)
+    response.headers['X-Content-Type-Options']='nosniff'
+    response.headers['Cross-Origin-Resource-Policy']='same-origin'
+    response.headers['Cache-Control']='private, no-cache'
+    return response
+
 @app.get('/asset/<path:name>')
 def asset(name):
     with lock:
@@ -275,7 +291,7 @@ def api():
                 if not n:n=shelf.get('last') if shelf.get('last') in names else names[0]
                 data=read(n,ws)
                 remember(n,folder=ws,touch_global=(ws==courses))
-                return jsonify(**data,files=names,workspace=str(ws),position=shelf.get('positions',{}).get(n),
+                return jsonify(**data,files=names,workspace=str(ws),**pdf_sources.metadata(statefile,ws),position=shelf.get('positions',{}).get(n),
                                understood=load_progress(ws)['understood'],badges=lesson_badges(ws))
             if op=='library':
                 lessons=[]
@@ -392,7 +408,7 @@ def api():
                 f.parent.mkdir(exist_ok=True)
                 im.save(f)
                 return jsonify(link='![截图](images/'+f.name+')')
-            return jsonify(**read(n,ws),files=files(ws),workspace=str(ws),
+            return jsonify(**read(n,ws),files=files(ws),workspace=str(ws),**pdf_sources.metadata(statefile,ws),
                            understood=load_progress(ws)['understood'],badges=lesson_badges(ws))
     except Exception as e:return jsonify(error=str(e)),400
 def inbox():

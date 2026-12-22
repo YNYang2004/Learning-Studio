@@ -34,3 +34,9 @@
 =======
 示例验证使用独立的临时课程副本与演示问答。英文示例课文为临时翻译，建课向导部分标签仍显示中文。
 >>>>>>> b5a325dbac199fab454d40cf6058109ee40e4f92
+
+2026-12-22 课程目录增加知识图谱（static/graph.js、graph.css），复用当前标签页 library 数据，解析正文 Markdown 相对链接与双链，支持全局、一跳、章节、搜索及反向链接。临时课程 Chrome test_graph.py 与 smoke.py 通过。正文双链渲染、布局持久化未实现，超大课程性能及平板触控未验证。
+
+2026-12-22 更新：正文和表格已支持按文件名、相对路径打开双链及 Markdown 课文链接，复用 openDoc 与返回历史。临时副本验证跨层目录及 Alt+左键返回。缺失附件保留原文。
+
+2026-12-22 PDF 资料定位与 AI 建图：pdf_sources.py 在本机分目录登记指定文件，支持 --pages 逐页文本及 --index 新建资料索引；static/pdf-links.js 支持 #page、双链后多页段、讲义编号与索引表。AI 入口见 AGENTS.md 和 teaching/knowledge-graph.md。test_graph.py、test_pdf_sources.py、smoke.py 通过；Chrome 临时副本实测第 36 页。Office 依赖导出 PDF，移动目录需重新登记，尚未做独立 AI 完整建图验收。

@@ -1,5 +1,6 @@
 /* Lightweight lossless ZH <-> EN interface translator (leaves lesson content untouched). */
 const EN_DICT = {
+ '知识图谱': 'Knowledge graph',
  '首页': 'Home',
  '打开文件夹': 'Open Folder',
  '在资源管理器中打开': 'Open in Explorer',
@@ -133,7 +134,7 @@ let uiLang = 'zh'
 try { uiLang = localStorage.getItem('ls.reader.lang') === 'en' ? 'en' : 'zh' } catch {}
 
 function translateAttrs(elNode, lang) {
- if (!elNode || elNode.nodeType !== 1 || elNode.closest('#book,.record-body,.record-origin')) return
+ if (!elNode || elNode.nodeType !== 1 || elNode.closest('#knowledgeGraph,#book,.record-body,.record-origin')) return
  for (const attr of ['placeholder', 'data-hint']) {
   if (!elNode.hasAttribute(attr)) continue
   let map = origAttr.get(elNode)
@@ -164,7 +165,7 @@ function skipNode(node) {
  const parent = node.parentElement
  if (!parent) return true
  if (parent.matches('#book section > button.edit')) return false
- return !!parent.closest('#book,.record-body,.record-origin,#verText,#starterPrompt,#instruction,script,style')
+ return !!parent.closest('#knowledgeGraph,#book,.record-body,.record-origin,#verText,#starterPrompt,#instruction,script,style')
 }
 
 function walkTranslate(root, lang) {
