@@ -134,10 +134,28 @@ async function openKnowledgeGraph() {
   },info).className='kg-open'
   list(tr('反向链接','Backlinks'),focus.incoming)
   list(tr('指向','Outgoing'),focus.outgoing)
-  line('p',tr('点选课文查看链接，拖动节点或画布，滚轮缩放。虚线连接章节。','Select a lesson to inspect links. Drag nodes or pan, scroll to zoom. Dashed lines show sections.'))
+  line('p',tr('悬停查看直接关联，点击查看链接，拖动节点或画布，滚轮缩放。虚线连接章节。','Hover to preview neighbors. Click to inspect links. Drag nodes or pan, scroll to zoom. Dashed lines show sections.'))
   line('small',tr('在正文中使用 [[课文名]] 或 [标题](路径.md) 建立连接。','Link lessons with [[Title]] or [Title](path.md).'))
  }
- let nodes, edges
+ let nodes, edges, hovered
+ // Preview visible edges only, independently of selection and search.
+ function preview(node) {
+  if (hovered === node) return
+  hovered = node
+  layer.toggleAttribute('data-preview', !!node)
+  const adjacent = new Set()
+  for (const {a,b,line} of edges) {
+   const linked = a === node || b === node
+   line.toggleAttribute('data-linked', linked)
+   if (linked) adjacent.add(a === node ? b : a)
+  }
+  for (const n of nodes) {
+   n.g.toggleAttribute('data-center', n === node)
+   n.g.toggleAttribute('data-linked', adjacent.has(n))
+  }
+ }
+ svg.onpointerleave = () => preview(null)
+
  function highlight() {
   for (const n of nodes) n.g.setAttribute('class',n===focus?'selected':n.owner?'section':focus.neighbors.has(n)?'neighbor':'')
   for (const {a,b,line} of edges) line.classList.toggle('active',a===focus||b===focus)
@@ -152,6 +170,8 @@ async function openKnowledgeGraph() {
  }
  function drawGraph() {
   mode.textContent = local?tr('显示全局','Show all'):tr('仅看相邻','Local graph')
+  hovered = null
+  layer.removeAttribute('data-preview')
   layer.replaceChildren()
   const visible = local ? new Set([focus,...focus.neighbors]) : new Set(files.values())
   nodes = [...visible]
@@ -168,6 +188,8 @@ async function openKnowledgeGraph() {
   nodes.forEach((n,i)=>{
    const g = n.g = element('g',layer)
    g.nodeData = n
+   g.onpointerenter = e => { if (!drag && e.pointerType !== 'touch') preview(n) }
+   g.onpointerleave = () => { if (hovered === n) preview(null) }
    const r = 75*Math.sqrt(i)
    n.x = r*Math.cos(i*2.4); n.y = r*Math.sin(i*2.4)
    const size = n.owner?5:10+Math.min(12,Math.sqrt(n.neighbors.size)*3)

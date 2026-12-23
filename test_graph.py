@@ -37,11 +37,25 @@ with TemporaryDirectory() as tmp, sync_playwright() as pw:
     assert graph.locator('circle').count()==5
     assert graph.locator('line').count()==3
     assert graph.locator('.kg-info button').all_text_contents()[1:]==['Gamma','Beta']
+    graph.locator('svg text',has_text='Beta').hover()
+    assert graph.locator('g[data-linked] text').all_text_contents()==['Alpha','Gamma']
+    assert graph.locator('line[data-linked]').count()==2
+    assert graph.locator('line:not([data-linked])').evaluate('e=>+getComputedStyle(e).opacity')<0.2
+    assert graph.locator('.kg-info strong').inner_text()=='Alpha'
+    graph.locator('.kg-info').hover()
+    assert not graph.locator('[data-preview]').count()
+    assert graph.locator('.selected text').text_content()=='Alpha'
     graph.get_by_text('仅看相邻').click()
     assert graph.locator('circle').count()==3
     graph.locator('input[type=checkbox]').check()
     assert graph.locator('.section').count()==1
     graph.locator('input[type=search]').fill('sub/B')
+    graph.locator('.section circle').hover()
+    assert graph.locator('g[data-linked] text').all_text_contents()==['Beta']
+    assert graph.locator('line[data-linked]').count()==1
+    assert graph.locator('.section').evaluate('e=>+getComputedStyle(e).opacity')==1
+    graph.locator('.kg-info').hover()
+    assert graph.locator('.section').evaluate('e=>+getComputedStyle(e).opacity')<0.2
     graph.locator('.kg-info button').click()
     graph.locator('.kg-open').click()
     page.locator('#book h1',has_text='Beta').wait_for()

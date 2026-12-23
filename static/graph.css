@@ -16,7 +16,14 @@
 .kg-stage text{font:13px system-ui;fill:#244553;paint-order:stroke;stroke:#f6fafb;stroke-width:4px}
 .kg-stage .dim{opacity:.16}
 .kg-stage g g{cursor:pointer}
-.kg-stage g g:hover text,.kg-stage .selected text{font-weight:bold}
+.kg-stage .selected text{font-weight:bold}
+.kg-stage [data-preview]>g{opacity:.14}
+.kg-stage [data-preview]>line{opacity:.09}
+.kg-stage [data-preview]>[data-linked],.kg-stage [data-preview]>[data-center]{opacity:1}
+.kg-stage [data-preview]>line[data-linked]{stroke:#00897e;stroke-width:3}
+.kg-stage [data-preview]>[data-linked] circle{fill:#087f76;stroke:white;stroke-width:2}
+.kg-stage [data-preview]>[data-center] circle{fill:#e47722;stroke:#ffdfb6;stroke-width:5}
+.kg-stage [data-preview]>[data-center] text,.kg-stage [data-preview]>[data-linked] text{fill:#103841;font-weight:bold}
 .kg-controls{position:absolute;bottom:12px;left:12px}
 .kg-info{width:24%;overflow:auto;padding:18px;border-left:1px solid #dce7e9;overflow-wrap:anywhere}
 .kg-info small,.kg-info p{color:#59727b;font-size:13px;line-height:1.6;margin:8px 0}

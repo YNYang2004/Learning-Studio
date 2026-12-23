@@ -40,3 +40,4 @@
 2026-12-22 更新：正文和表格已支持按文件名、相对路径打开双链及 Markdown 课文链接，复用 openDoc 与返回历史。临时副本验证跨层目录及 Alt+左键返回。缺失附件保留原文。
 
 2026-12-22 PDF 资料定位与 AI 建图：pdf_sources.py 在本机分目录登记指定文件，支持 --pages 逐页文本及 --index 新建资料索引；static/pdf-links.js 支持 #page、双链后多页段、讲义编号与索引表。AI 入口见 AGENTS.md 和 teaching/knowledge-graph.md。test_graph.py、test_pdf_sources.py、smoke.py 通过；Chrome 临时副本实测第 36 页。Office 依赖导出 PDF，移动目录需重新登记，尚未做独立 AI 完整建图验收。
+2026-12-22 图谱悬停预览直接相连的节点和边，移开恢复选择和搜索。test_graph.py 与 67 篇笔记的临时副本 Chrome 验证通过。
