@@ -63,8 +63,60 @@ book.addEventListener('click',e=>{
  const marks=[]
  for(let m=e.target.closest('.thought-mark');m;m=m.parentElement.closest('.thought-mark'))marks.push(m)
  if(!marks.length)return
- rememberJump();showSide()
- const card=el(marks[0].dataset.record)
- reveal(card)
- for(const m of marks)el(m.dataset.record).animate([{background:'#b9eee0'},{background:'white'}],1600)
+ jumpToRecord(marks[0].dataset.record)
 })
+
+function jumpToRecord(id){
+ const card=el(id)
+ if(!card||editing)return
+ rememberJump()
+ showSide()
+ reveal(card)
+ card.animate([{boxShadow:'inset 0 0 0 3px #16ae96',backgroundColor:'#16ae9633'},{boxShadow:'inset 0 0 0 0 transparent'}],2100)
+}
+
+function linkRecordSources(){
+ const records=new Map(doc.records.map(r=>[r.id,r]))
+ const locations=new Map()
+ let number=0
+ for(const r of doc.records){
+  if(r.parent||r.kind==='A')continue
+  const target=findBlock(r)||findBlock({source:r.source,anchor:r.source?.text})
+  const mark=markRecord(r,target)
+  const section=mark?.closest('section')||target
+  if(section)locations.set(r.id,{section,mark})
+ }
+ for(const r of doc.records){
+  let root=r
+  const seen=new Set()
+  while(root.parent&&records.has(root.parent)&&!seen.has(root.id)){
+   seen.add(root.id)
+   root=records.get(root.parent)
+  }
+  const loc=locations.get(root.id)
+  if(!loc)continue
+  const {section,mark}=loc
+  const card=el(r.id)
+  if(r.kind==='Q'||(!mark&&r.kind==='N'&&!r.parent)){
+   const tag=(r.kind==='Q'?'Q':'N')+(++number)
+   const link=button(tag,()=>jumpToRecord(r.id),section)
+   link.className='record-jump'
+   link.title=r.text.slice(0,100)
+   link.setAttribute('aria-label',tag+' · '+link.title)
+   card.querySelector('.record-time').prepend(tag+' · ')
+  }
+  const back=button('回到原文',()=>{
+   if(editing)return
+   rememberJump()
+   if(narrow.matches)side.hidden=true
+   const parts=[...book.querySelectorAll('.thought-mark')].filter(m=>m.dataset.record===root.id)
+   for(const node of parts.length?parts:[section]){
+    for(let d=node.closest('details');d;d=d.parentElement.closest('details'))d.open=true
+    node.animate([{backgroundColor:'#ffce54',color:'#302400'},{backgroundColor:'#ffce5466',offset:.75},{}],2300)
+   }
+   if(!mark)section.querySelectorAll('details').forEach(d=>d.open=true)
+   ;(mark||section).scrollIntoView({block:'center'})
+  },card)
+  card.insertBefore(back,card.querySelector(':scope > button'))
+ }
+}

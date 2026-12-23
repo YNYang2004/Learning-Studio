@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="/static/reader.css">
 <link rel="stylesheet" href="/static/home.css">
 <header>
- <div class="brand"><img src="/static/logo.jpg" alt=""><strong>Learning Studio</strong><button aria-label="课程目录" onclick="togglePane(nav)">☰</button></div>
+ <div class="brand"><button class="paneIcon openNav" aria-controls="nav" aria-expanded="false" aria-label="展开左侧栏" title="展开左侧栏" onclick="togglePane(nav)"></button><img src="/static/logo.jpg" alt=""><strong>Learning Studio</strong></div>
+ <button onclick="openLibrary()">学习中心 · 搜索</button>
  <button onclick="choose()">打开文件夹</button>
  <button id="revealCourse" onclick="api('revealCourse').catch(()=>{})">在资源管理器中打开</button>
  <select id="depth"><option>速成</option><option selected>标准</option><option>深入</option></select>
@@ -19,7 +20,7 @@
  <button onclick="el('mobilePdf').click()">导回批注</button>
  <input type="file" hidden id="mobilePdf" accept=".pdf" onchange="mobileImport(this)">
  <button onclick="centerOpen()">Agent 协作</button>
- <button onclick="togglePane(side)">思考栏</button>
+ <button class="paneIcon rightPane openSide sideSwitch" aria-controls="side" aria-expanded="false" aria-label="展开思考栏" title="展开思考栏" onclick="togglePane(side)"></button>
 </header>
 <dialog id="versionsBox" style="width:min(800px,95vw);border:1px solid #cdd;border-radius:12px">
  <button onclick="el('versionsBox').close()">关闭</button>　历史版本 · 仅供预览，恢复前会备份当前文件
@@ -33,7 +34,7 @@
  <nav id="nav"></nav>
  <article><div id="book"></div><div id="paper"></div></article>
  <aside id="side">
-  <div style="display:flex;align-items:center;justify-content:space-between"><b>我的思考</b><button id="newThought" aria-controls="composer" aria-expanded="false" onclick="toggleThought()">＋ 新建思考</button></div>
+  <div class="sideHeading"><button class="paneIcon rightPane" aria-controls="side" aria-expanded="true" aria-label="收起思考栏" title="收起思考栏" onclick="togglePane(side)"></button><b>我的思考</b><button id="newThought" aria-controls="composer" aria-expanded="false" onclick="toggleThought()">＋ 新建思考</button></div>
   <div id="composer" hidden>
    <div id="quote">选中正文即可提问</div>
    <div contenteditable="true" role="textbox" aria-label="思考草稿" id="draft" data-hint="写下疑问，或粘贴截图"></div>
@@ -70,6 +71,8 @@
 <script src="/static/home.js"></script>
 <script src="/static/center.js"></script>
 <script src="/static/review.js"></script>
+<script src="/static/menus.js"></script>
 <script src="/static/i18n.js"></script>
+<script src="/static/settings.js"></script>
 <script src="/static/help.js"></script>
 </html>

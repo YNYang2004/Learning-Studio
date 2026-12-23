@@ -1,5 +1,15 @@
 /* Lightweight lossless ZH <-> EN interface translator (leaves lesson content untouched). */
 const EN_DICT = {
+ '展开思考栏':'Expand thoughts','收起思考栏':'Collapse thoughts','设置':'Settings',
+ '界面语言':'Language','外观':'Appearance','浅色':'Light','深色':'Dark','跟随系统':'System',
+ '主题色':'Accent','青绿':'Teal','海蓝':'Blue','紫罗兰':'Violet','赤陶':'Terracotta',
+ '自定义颜色':'Custom color','阅读底色':'Page tint','暖纸':'Warm paper','薄荷':'Mint','雾蓝':'Mist',
+ '正文与排版':'Typography','正文字体':'Body font','无衬线':'Sans serif','衬线':'Serif',
+ '字号':'Font size','行距':'Line spacing','正文宽度':'Text width','默认':'Default',
+ '桌面启动布局':'Desktop startup layout','左侧课程目录':'Course sidebar','右侧思考栏':'Thoughts sidebar',
+ '展开':'Open','收起侧栏':'Collapsed','重置本页设置':'Reset settings',
+ '更改自动保存在此浏览器中。':'Changes are saved in this browser.',
+ '文件':'File','导航':'Go','阅读':'View','工具':'Tools','阅读深度':'Reading depth',
  '知识图谱': 'Knowledge graph',
  '首页': 'Home',
  '打开文件夹': 'Open Folder',
@@ -18,6 +28,7 @@ const EN_DICT = {
  '更多': 'More',
  '收起工具': 'Less',
  '课程目录': 'Lessons',
+ '收起左侧栏':'Collapse sidebar','展开左侧栏':'Expand sidebar',
  '学习中心 · 搜索': 'Learning Center · Search',
  '阅读设置': 'Reading Settings',
  '深色模式': 'Dark Mode',
@@ -135,7 +146,7 @@ try { uiLang = localStorage.getItem('ls.reader.lang') === 'en' ? 'en' : 'zh' } c
 
 function translateAttrs(elNode, lang) {
  if (!elNode || elNode.nodeType !== 1 || elNode.closest('#knowledgeGraph,#book,.record-body,.record-origin')) return
- for (const attr of ['placeholder', 'data-hint']) {
+ for (const attr of elNode.matches('.paneIcon') ? ['title','aria-label'] : ['placeholder', 'data-hint']) {
   if (!elNode.hasAttribute(attr)) continue
   let map = origAttr.get(elNode)
   if (!map) { map = {}; origAttr.set(elNode, map) }
@@ -172,7 +183,7 @@ function walkTranslate(root, lang) {
  if (!root) return
  if (root.nodeType === 1) {
   translateAttrs(root, lang)
-  for (const elNode of root.querySelectorAll('[placeholder],[data-hint]')) translateAttrs(elNode, lang)
+  for (const elNode of root.querySelectorAll('[placeholder],[data-hint],.paneIcon')) translateAttrs(elNode, lang)
  }
  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
  let node

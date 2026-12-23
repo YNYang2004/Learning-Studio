@@ -29,3 +29,9 @@
 #library>div{max-height:55vh;overflow:auto}
 #library>div>div{display:flex;align-items:center;border-top:1px solid #e1ece9;padding:7px 0}
 #library>div button:first-child{flex:1;text-align:left;border:0;overflow-wrap:anywhere}
+
+#library .search-context{display:block;font-weight:400;line-height:1.6;margin-top:4px;white-space:pre-wrap}
+#library mark{background:#ffe188;color:#342500;border-radius:3px}
+
+section .record-jump{font:600 13px/1.6 system-ui;border-radius:14px;padding:1px 10px;margin:0 6px 5px 0;border-color:#289888;color:#076c60;background:#e1f6ef}
+section .record-jump:hover,section .record-jump:focus-visible{background:#076c60;color:white}

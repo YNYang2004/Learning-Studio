@@ -53,10 +53,12 @@ with TemporaryDirectory() as tmp,sync_playwright() as pw:
     from unittest.mock import patch
     with patch('studio.explorer_window.reveal') as launch:
         with page.expect_response(lambda r:r.url.endswith('/api') and 'revealCourse' in (r.request.post_data or '')) as response:
+            page.locator('.menuTab').nth(0).click()
             page.locator('#revealCourse').click()
         assert response.value.ok
         launch.assert_called_once_with(paths[7])
         assert page.evaluate('doc.name')=='02.md'
+    page.locator('.menuTab').nth(0).click()
     page.locator('.homeSwitch').click()
     page.locator('.coursePins .courseRow button').last.click()
     page.locator('.coursePins .courseRow').wait_for(state='detached')
@@ -66,6 +68,7 @@ with TemporaryDirectory() as tmp,sync_playwright() as pw:
     assert (paths[3]/'02.md').is_file()
     page.locator('.courseRecent b').nth(1).click()
     page.wait_for_function("doc?.workspace.endsWith('课程4')&&!restoring")
+    page.locator('.menuTab').nth(0).click()
     page.locator('.homeSwitch').click()
     home.wait_for()
     paths[7].rename(root/'moved')

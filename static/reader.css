@@ -10,7 +10,7 @@ article{max-width:var(--article,900px)}
 section{scroll-margin-top:calc(var(--bar,66px) + 12px)}
 .divider{position:sticky;width:9px;flex:none;cursor:col-resize;touch-action:none;background:linear-gradient(#c0d6d1,#c0d6d1) center/3px 46px no-repeat}
 .divider:hover,.divider:focus-visible{background-color:#53bda335}
-nav[hidden]+.divider,.divider:has(+aside[hidden]),.focused :is(nav,aside,.divider),.focused header>:not(.brand,.focusSwitch,.returnSwitch){display:none}
+nav[hidden]+.divider,.divider:has(+aside[hidden]),.focused :is(nav,aside,.divider),.focused header>:not(.brand,.menuBar){display:none}
 .resizing{cursor:col-resize;user-select:none}
 .resizing iframe{pointer-events:none}
 #pinFigure img{max-height:none}
@@ -96,3 +96,61 @@ nav button.nav-lesson:hover .nav-badges span{opacity:.95}
 .night .reviewWarn{background:#4b3a17;color:#ffd98e}
 .edit-preview{border:1px dashed #9fc5be;border-radius:8px;padding:10px 14px;margin:8px 0;background:#f7fbfa}
 .night .edit-preview{background:#1b313a;border-color:#446b73}
+header .brand{margin-right:12px}
+.menuBar{display:flex;align-items:center;gap:2px}
+header .menuBar button{border:0;background:transparent;border-radius:5px;color:inherit;padding:6px 12px}
+header .menuTab:hover,header .menuTab[aria-expanded=true]{background:#1485741a;color:#096859}
+.menuPopup{position:fixed;z-index:12;width:min(248px,94vw);box-sizing:border-box;background:white;border:1px solid #cedbd9;border-radius:9px;padding:5px;box-shadow:0 8px 26px #0b30252b;overflow:auto}
+header .menuPopup button,.menuPopup label{display:flex;width:100%;align-items:center;justify-content:space-between;box-sizing:border-box;text-align:left;min-height:34px;padding:6px 13px;font-size:14px}
+.menuPopup hr{border:0;border-top:1px solid #829a963d;margin:5px 6px}
+header .menuPopup button:enabled:is(:hover,:focus-visible){background:#08796b;color:white}
+.night .menuPopup{background:#20353e;border-color:#48616b;box-shadow:0 10px 32px #0006}
+.night header .menuTab:is(:hover,[aria-expanded=true]){background:#38535c;color:white}
+@media(max-width:640px){
+ header .brand strong{display:none}
+ header .brand{margin-right:0}
+ header .menuBar button.menuTab{padding:6px 8px}
+ .menuPopup button{min-height:40px}
+}
+.navHeading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-8px -6px 8px 0}
+body .paneIcon{display:grid;place-items:center;flex:none;width:34px;height:34px;margin:0;padding:0;border:0;border-radius:8px;background:transparent;color:#55686b}
+.paneIcon::before{content:"";width:17px;height:15px;border:1.6px solid currentColor;border-radius:4px;background:linear-gradient(currentColor,currentColor) 5px center/1.5px 100% no-repeat}
+body .paneIcon:hover,body .paneIcon:focus-visible{background:#748c9128;color:#00695e}
+body.night .paneIcon{background:transparent;color:#c5d8db}
+body.night .paneIcon:hover,body.night .paneIcon:focus-visible{background:#38535c}
+body:not(:has(#nav[hidden])) .openNav,body.focused .openNav{display:none}
+.sideHeading{display:flex;align-items:center;gap:8px;margin:-8px 0 10px -6px}
+.sideHeading #newThought{margin-left:auto}
+.rightPane::before{transform:scaleX(-1)}
+body .openSide{margin-left:auto}
+body:not(:has(#side[hidden])) .openSide,body.focused .openSide{display:none}
+body{--ink:color-mix(in srgb,var(--reader-accent) 72%,black);--wash:color-mix(in srgb,var(--reader-accent) 13%,white)}
+body.night{--ink:color-mix(in srgb,var(--reader-accent) 40%,white);--wash:color-mix(in srgb,var(--reader-accent) 24%,#1c3039)}
+@media screen{
+ body[data-tint=warm]{background:#faf4e7}
+ body[data-tint=mint]{background:#eff8f1}
+ body[data-tint=mist]{background:#eff4fa}
+ body.night[data-tint=warm]{background:#28241f}
+ body.night[data-tint=mint]{background:#132922}
+ body.night[data-tint=mist]{background:#162336}
+ body header strong,body #book :is(h1,h2,h3,a),body .record-title,body #readerSettings h3{color:var(--ink)}
+ body nav button.nav-lesson.nav-active,body header .menuBar>button:is(:hover,[aria-expanded=true]),body section .record-jump{background:var(--wash);color:var(--ink)}
+ body #book .thought-mark{border-color:var(--ink)}
+ body header .menuPopup button:enabled:is(:hover,:focus-visible),body .go{background:color-mix(in srgb,var(--reader-accent) 56%,black);color:white}
+}
+#readerSettings{box-sizing:border-box;width:min(520px,94vw);max-height:94dvh;padding:0 23px 18px;border:1px solid #84999560;border-radius:16px;color:inherit;box-shadow:0 16px 64px #0003;accent-color:var(--reader-accent)}
+#readerSettings::backdrop{background:#0a202955}
+.settingsHead,.settingsFoot,#readerSettings label:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px}
+.settingsHead{background:inherit;position:sticky;top:0;padding:15px 0;border-bottom:1px solid #81989044;margin-bottom:8px}
+#readerSettings h2{margin:0;font-size:20px}
+#readerSettings h3{font-size:14px;padding-top:12px;border-top:1px solid #81989044;margin:10px 0 4px}
+#readerSettings label[hidden]{display:none}
+#readerSettings label{font-size:14px;min-height:39px}
+#readerSettings select,#readerSettings input{width:46%;height:33px;padding:3px 8px;font:inherit;border:1px solid #899a994d;border-radius:7px}
+.settingsFoot{margin-top:14px;font-size:13px;flex-wrap:wrap}
+@media(max-width:480px){
+ header .menuBar>button{padding:6px 5px!important}
+ header .brand img{display:none}
+ header .brand:has(.openNav){gap:0}
+ header{gap:2px}
+}

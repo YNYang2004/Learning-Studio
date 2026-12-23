@@ -341,9 +341,8 @@ function draw(preserve = false) {
  const old = [...book.children]
  const frames = preserve ? [...book.querySelectorAll('iframe')] : []
  delete book.dataset.exercise
- nav.innerHTML = '<b>课程目录</b>'
+ nav.innerHTML = '<div class="navHeading"><b>课程目录</b><button class="paneIcon" aria-controls="nav" aria-expanded="true" aria-label="收起左侧栏" title="收起左侧栏" onclick="togglePane(nav)"></button></div>'
  nav.title = doc.workspace
- button('学习中心 · 搜索', openLibrary, nav)
  button('知识图谱', openKnowledgeGraph, nav).id = 'openGraph'
  nav.append(preferences)
  const ordered = [...doc.files.filter(isMapFile), ...doc.files.filter(f => !isMapFile(f))]
@@ -427,6 +426,7 @@ function draw(preserve = false) {
 
 function refreshRecords() {
  const top = side.scrollTop
+ for (const link of book.querySelectorAll(".record-jump")) link.remove()
  for (const mark of book.querySelectorAll('.thought-mark[data-record]')) {
   mark.replaceWith(...mark.childNodes)
  }
@@ -453,22 +453,11 @@ function drawRecords() {
   const content = part(div, 'record-body', '')
   if (r.kind === 'A') answerView(content, r.text); else attachments(content, r.text)
   if (r.state) part(div, 'record-ref', JSON.stringify(r.state))
-  let target = findBlock(r)
-  if (!target && r.source?.slices) target = findBlock({ source: r.source, anchor: r.source.text })
-  if (target && r.kind != 'A') {
-   const markedText = markRecord(r, target)
-   button('回到原文', () => {
-    rememberJump()
-    if (narrow.matches) side.hidden = true
-    target.querySelectorAll('details').forEach(d => d.open = true);
-    (markedText || target).scrollIntoView({ block: 'center' });
-    (markedText || target).animate([{ background: '#fff0b8' }, { background: 'transparent' }], 1800)
-   }, div)
-  }
   historyList.append(div)
   button('删除', () => removeRecord(r), div)
   button('追问', () => focusAt(r.text, r.id, r.state), div)
  }
+ linkRecordSources()
  arrangeThreads()
  placeComposer()
  paper.textContent = '自由思考区\n\n\n\n\n' + doc.records.map(r => r.anchor + '\n' + r.text).join('\n\n')

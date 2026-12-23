@@ -123,11 +123,11 @@ async function openLibrary(){
   let total=0
   for(const lesson of lessons){
    const name=lesson.name
-   function row(title,record,line){
+   function row(title,record,line,context=''){
     total++
     const entry=document.createElement('div')
     results.append(entry)
-    button(title,async()=>{
+    const hit=button('',async()=>{
      if(editing||draft.querySelector('.uploading'))return notify('请先完成编辑或等待图片上传')
      library.close()
      if(doc.name!==name)await openDoc(name)
@@ -145,12 +145,33 @@ async function openLibrary(){
       }
      }
     },entry)
+    function highlight(value,parent){
+     if(!q){parent.append(value);return}
+     const pattern=new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi')
+     let start=0
+     for(const match of value.matchAll(pattern)){
+      const mark=document.createElement('mark')
+      mark.textContent=match[0]
+      parent.append(value.slice(start,match.index),mark)
+      start=match.index+match[0].length
+     }
+     parent.append(value.slice(start))
+    }
+    highlight(title,hit)
+    if(context){
+     const snippet=document.createElement('span')
+     snippet.className='search-context'
+     const i=Math.max(0,context.toLowerCase().indexOf(q))
+     const left=Math.max(0,i-55),right=i+q.length+85
+     highlight((left?'…':'')+context.slice(left,right)+(right<context.length?'…':''),snippet)
+     hit.append(snippet)
+    }
     return entry
    }
    if(!mode){
     if(!q||name.toLowerCase().includes(q))row(name)
     if(q)for(const line of lesson.body.split('\n')){
-     if(line.toLowerCase().includes(q))row(name+' · '+line.slice(0,140),null,line.trim())
+     if(line.toLowerCase().includes(q))row(name,null,line.trim(),line)
     }
    }
    for(const r of lesson.records){
@@ -158,8 +179,9 @@ async function openLibrary(){
     const done=!!understood[name]?.has(r.id)
     const status=r.kind==='N'?4:r.kind==='Q'?(done?3:answered?2:1):0
     if(mode?status!==mode:!q)continue
-    if(!(r.text+' '+(r.anchor||'')).toLowerCase().includes(q))continue
-    const item=row(name+' · '+(status?filter.options[status].text:'回答')+' · '+r.text.slice(0,110),r)
+    const context=[r.text,r.anchor].find(t=>t&&t.toLowerCase().includes(q))
+    if(q&&!context)continue
+    const item=row(name+' · '+(status?filter.options[status].text:'回答'),r,null,context)
     if(r.kind==='Q')button(status===3?'重新学习':'已理解',async()=>{
      const nextVal=status!==3
      if(!understood[name])understood[name]=new Set()

@@ -11,7 +11,6 @@ const tips={
 '历史版本':'预览本课由阅读器保存的旧版本。恢复包括正文和全部问答，当前文件会先备份。',
 '批注审阅':'浏览已导回的平板 PDF 批注页预览、标准批注与笔迹区域，按页勾选送入 Agent 协作或转为笔记。',
 '导回批注':'选择本课导出后在平板上写过的 PDF。自动匹配页脚编号，保存原件、标准批注与疑似笔迹区域。不会覆盖课文或解释颜色。',
-'☰':'显示或收起左侧课程目录。收起后正文会获得更多阅读空间。',
 '在资源管理器中打开':'在 Windows 文件资源管理器中打开当前学习仓库的根目录，不切换课程或阅读位置。',
 '打开文件夹':'切换到另一个学习仓库。选择包含 Markdown 课文的本地文件夹。阅读器会记住目录和阅读位置，不会移动课程文件。切换前会尝试保存思考草稿，回到原课可恢复。',
 '全部展开':'切换到深入视图，展开本课已有的讲解和推导。不会调用模型或改写教材。可用左侧深度菜单重新折叠。',
@@ -52,7 +51,7 @@ function addTip(b){
   e.preventDefault();e.stopPropagation()
   const same=activeTip===h;closeTip();if(same)return
   activeTip=h;openedAt=performance.now();h.setAttribute('aria-expanded','true')
-  const title=document.createElement('b');title.textContent=label==='☰'?'课程目录':label==='◉'?'关联记录':label
+  const title=document.createElement('b');title.textContent=label==='◉'?'关联记录':label
   card.replaceChildren(title,document.createTextNode(tips[label]))
   card.hidden=false
   const r=h.getBoundingClientRect()

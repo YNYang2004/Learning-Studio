@@ -88,6 +88,7 @@ def run_batch1_tests():
                 assert page.locator('.thread .record-body em').count() == 0
 
                 # Center copyTask uses dynamic python executable
+                page.locator('.menuTab').nth(3).click()
                 page.get_by_text('Agent 协作', exact=True).click()
                 page.locator('#extra').fill('核对路径')
                 page.locator('#makeTask').click()
@@ -189,6 +190,7 @@ def run_batch2_tests():
                 # Custom parent creation
                 ext_parent = root / 'external_parent'
                 ext_parent.mkdir()
+                page.locator('.menuTab').nth(0).click()
                 page.locator('.homeSwitch').click()
                 page.locator('#courseHome').get_by_role('button', name='＋ 新建课程', exact=True).click()
                 page.locator('#newCourseName').fill('AnalogLab')
@@ -273,6 +275,7 @@ def run_batch3_tests():
                 assert nav_lessons.nth(1).locator('.badge-a').inner_text() == '待确认 1'
 
                 # Mark answered Q1 as understood -> persists to course_a/.learning-progress.json and updates badge
+                tab_a.locator('.menuTab').nth(1).click()
                 tab_a.get_by_text('学习中心 · 搜索').click()
                 tab_a.locator('#library select').select_option(index=2)
                 with tab_a.expect_response(lambda r: r.url.endswith('/api') and '"understood"' in (r.request.post_data or '')):
@@ -479,6 +482,7 @@ def run_batch5_tests():
                 page.wait_for_function("doc && doc.name === '01-stream.md' && !restoring")
 
                 # Configure model port + streaming + context + template
+                page.locator('.menuTab').nth(3).click()
                 page.get_by_text('Agent 协作', exact=True).click()
                 page.locator('#center button').filter(has_text='模型设置').click()
                 page.locator('#modelPort').fill(str(msrv.server_port))
@@ -563,6 +567,7 @@ def run_batch6_tests():
                 # Switch UI to English
                 page.locator('nav summary').click()
                 page.locator('#langToggle').click()
+                page.locator('.menuTab').first.click()
                 assert 'Open Folder' in page.locator('header').inner_text()
                 assert 'Export PDF' in page.locator('header').inner_text()
                 assert 'My Thoughts' in page.locator('#side').inner_text()
@@ -572,11 +577,13 @@ def run_batch6_tests():
                 # Persists across reload
                 page.reload()
                 page.wait_for_function("doc && doc.name === '01-bjt.md' && !restoring")
+                page.locator('.menuTab').first.click()
                 assert 'Open Folder' in page.locator('header').inner_text()
 
                 # Switch back to Chinese losslessly
                 page.locator('nav summary').click()
                 page.locator('#langToggle').click()
+                page.locator('.menuTab').first.click()
                 assert '打开文件夹' in page.locator('header').inner_text()
                 assert '我的思考' in page.locator('#side').inner_text()
                 assert not errors, errors

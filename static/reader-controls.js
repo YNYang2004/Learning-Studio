@@ -61,13 +61,21 @@ function persist(key,value){
 function setting(key){
  try{return localStorage.getItem('ls.reader.'+key)}catch{return null}
 }
-const themeBtn=button('深色模式',()=>theme(!document.body.classList.contains('night')),preferences)
+const themeBtn=button('深色模式',()=>setAppearance(document.body.classList.contains('night')?'light':'dark'),preferences)
 function theme(active){
  document.body.classList.toggle('night',active)
  themeBtn.textContent=active?'浅色模式':'深色模式'
  persist('night',String(active))
 }
-theme(setting('night')==='true')
+const systemDark=matchMedia('(prefers-color-scheme: dark)')
+let appearance=setting('appearance')||(setting('night')==='true'?'dark':'light')
+function setAppearance(mode){
+ appearance=mode
+ persist('appearance',mode)
+ theme(mode==='system'?systemDark.matches:mode==='dark')
+}
+systemDark.addEventListener('change',()=>{if(appearance==='system')theme(systemDark.matches)})
+setAppearance(appearance)
 new ResizeObserver(()=>rootStyle.setProperty('--bar',headerBar.offsetHeight+'px')).observe(headerBar)
 for(const [node,key,min,max,base,sign] of [[nav,'directory',165,440,240,1],[side,'thoughts',290,700,340,-1]]){
  const grip=document.createElement('div')
@@ -120,7 +128,8 @@ controls[3].before(fullscreen)
 panel.querySelector('section').ondblclick=()=>fullscreen.click()
 const narrow=matchMedia('(max-width:920px)')
 function compactLayout(){
- nav.hidden=side.hidden=narrow.matches
+ nav.hidden=narrow.matches||setting('startNav')==='hide'
+ side.hidden=narrow.matches||setting('startSide')==='hide'
 }
 compactLayout()
 narrow.addEventListener('change',compactLayout)
@@ -138,15 +147,7 @@ function showSide(){
  if(narrow.matches)nav.hidden=true
  side.hidden=false
 }
-headerBar.querySelector('[onclick="togglePane(side)"]').classList.add('sideSwitch')
-const moreTools=button('更多',()=>{
- keepPlace(()=>{
-  const expanded=headerBar.classList.toggle('expanded')
-  moreTools.textContent=expanded?'收起工具':'更多'
-  moreTools.setAttribute('aria-expanded',String(expanded))
- })
-},headerBar)
-moreTools.className='compactMenu'
+
 const viewport=panel.querySelector('section')
 pinned.draggable=false
 let imageDrag
