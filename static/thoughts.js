@@ -42,8 +42,9 @@ function answerView(where,text){
 }
 const closedBranches=new Set()
 function arrangeThreads(){
+ const target=activeNoteDoc()
  const branches=new Map()
- for(const r of doc.records){
+ for(const r of target.records){
   const card=el(r.id),parent=el(r.parent)
   if(!r.parent||!parent?.classList.contains('entry')||card.contains(parent))continue
   if(!branches.has(r.parent)){
@@ -88,7 +89,9 @@ draft.onpaste=async e=>{
   const reader=new FileReader()
   reader.onload=async()=>{
    try{
-    const r=await api('paste',{data:reader.result.split(',')[1]})
+    let target=activeNoteDoc()
+    if(window.pdfViewer?.isPdfTarget()&&target.exists===false)target=await window.pdfViewer.ensureNoteFile()
+    const r=await api('paste',{name:target.name,rev:target.rev,data:reader.result.split(',')[1]})
     const tag=chip(r.link.slice(r.link.indexOf('(')+1,-1),r.link)
     marker.replaceWith(tag)
     if(document.activeElement===draft&&tag.isConnected)getSelection().collapse(tag.parentNode,[...tag.parentNode.childNodes].indexOf(tag)+1)

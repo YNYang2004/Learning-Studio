@@ -41,3 +41,7 @@
 
 2026-12-22 PDF 资料定位与 AI 建图：pdf_sources.py 在本机分目录登记指定文件，支持 --pages 逐页文本及 --index 新建资料索引；static/pdf-links.js 支持 #page、双链后多页段、讲义编号与索引表。AI 入口见 AGENTS.md 和 teaching/knowledge-graph.md。test_graph.py、test_pdf_sources.py、smoke.py 通过；Chrome 临时副本实测第 36 页。Office 依赖导出 PDF，移动目录需重新登记，尚未做独立 AI 完整建图验收。
 2026-12-22 图谱悬停预览直接相连的节点和边，移开恢复选择和搜索。test_graph.py 与 67 篇笔记的临时副本 Chrome 验证通过。
+
+2026-12-23 内置 PDF 阅读器与伴生笔记落地（方向一）：离线引入 pdfjs-dist 4.10.38（`static/pdfjs/` 含 `pdf.min.mjs`、`pdf.worker.min.mjs`、`cmaps/`、`standard_fonts/`，`licenses/pdfjs.txt`），`studio.py` 注册 `.mjs` MIME 并新增 `pdfNote`、`pickPdf`、`registerPdfPath` 与 `/upload-pdf` 接口，`pdf_sources.py` 新增 `companion_note_name`/`ensure_note`/`save_uploaded_pdf` 与 `pdfMeta`，`model_client.py` 扩展扫描 `anchor` 与 `text` 中的裁剪图像供多模态模型读取。前端新增 `static/pdf-viewer.js` 与 `static/pdf-viewer.css`，接入 `#stage` 保留三栏壳层：点击课文内 PDF 链接默认切为课文与 PDF 左右分屏（可拖宽、可一键放大纯 PDF），支持按页惰性渲染、文本层划词提问、矩形框选高分屏裁剪截图提问、右侧思考栏在 PDF 伴生笔记（`pdf-notes/<stem>.md`）与课文笔记间切换、页内归一化坐标高亮与「回到原文」反向定位，以及左侧 `PDF 资料` 区选择、粘贴路径与拖拽导入。验证：`test_pdf_viewer.py`（7 项 E2E 含模拟视觉流式模型与伴生笔记/坐标回跳）、`test_pdf_sources.py`、`smoke.py`、`test_upgrades.py`、`test_home.py`、`test_graph.py`、`test_templates.py`、`test_ports.py`、`test_figures.py` 全量 9 项严格退出码 0 通过，分屏与纯 PDF 两张真实截图目检发现的标题截断与分屏编辑按钮右侧裁切已修复并复测通过。已知缺口：超大 200 页以上扫描件 PDF 内存与真实多款本地视觉模型端到端压测尚未执行；下一步可选方向二（同源可拖拽思考画布与 DAG 上下文汇编）。
+
+2026-12-26 思考画布六阶段已接入。入口为顶栏「思考画布」，实现及排障见 [GraphicLLM-review.md](GraphicLLM-review.md) 末节。test_board.py 最终连续三次通过，既有十个测试脚本通过。使用模拟模型与临时课题，未验证真实模型输出、实体笔及超大课题。

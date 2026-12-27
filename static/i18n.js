@@ -136,7 +136,22 @@ const EN_DICT = {
  '选择或填写父目录绝对路径': 'Choose or paste parent folder path',
  '例如：已有大学物理电路基础，目标能独立读懂并设计常见运放信号调理电路。': 'e.g. Know Ohm and Kirchhoff laws; want to design op-amp conditioning circuits.',
  '教学模板（可选）': 'Teaching template (optional)',
- '使用默认教学规则': 'Use default teaching rules'
+ '使用默认教学规则': 'Use default teaching rules',
+ '划词': 'Select',
+ '框选': 'Crop',
+ '纯 PDF': 'Full PDF',
+ '分屏对照': 'Split View',
+ '新标签': 'New Tab',
+ 'PDF 资料': 'PDF Sources',
+ '＋ 添加': '+ Add',
+ '粘贴路径': 'Paste Path',
+ '可点击添加或拖入 PDF': 'Add or drop PDF here',
+ '框选提问 / 批注': 'Ask / Note Crop',
+ '框选快速解释': 'Quick Explain Crop',
+ '复制': 'Copy',
+ '粘贴 PDF 路径': 'Paste PDF Path',
+ '登记并打开': 'Register & Open',
+ '在 PDF 中划词或框选即可提问': 'Highlight or crop in PDF to ask'
 }
 
 const origText = new WeakMap()
@@ -145,7 +160,7 @@ let uiLang = 'zh'
 try { uiLang = localStorage.getItem('ls.reader.lang') === 'en' ? 'en' : 'zh' } catch {}
 
 function translateAttrs(elNode, lang) {
- if (!elNode || elNode.nodeType !== 1 || elNode.closest('#knowledgeGraph,#book,.record-body,.record-origin')) return
+ if (!elNode || elNode.nodeType !== 1 || elNode.closest('#knowledgeGraph,#book,.record-body,.record-origin,#pdfPages,#pdfTitle')) return
  for (const attr of elNode.matches('.paneIcon') ? ['title','aria-label'] : ['placeholder', 'data-hint']) {
   if (!elNode.hasAttribute(attr)) continue
   let map = origAttr.get(elNode)
@@ -176,7 +191,7 @@ function skipNode(node) {
  const parent = node.parentElement
  if (!parent) return true
  if (parent.matches('#book section > button.edit')) return false
- return !!parent.closest('#knowledgeGraph,#book,.record-body,.record-origin,#verText,#starterPrompt,#instruction,script,style')
+ return !!parent.closest('#knowledgeGraph,#book,.record-body,.record-origin,#verText,#starterPrompt,#instruction,#pdfPages,#pdfTitle,script,style')
 }
 
 function walkTranslate(root, lang) {

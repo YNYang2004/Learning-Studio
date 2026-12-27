@@ -4,7 +4,8 @@ header button,header select{padding:4px 8px;font-size:14px}
 header button:disabled{opacity:.45;cursor:default}
 nav,aside,.divider{top:var(--bar,66px);height:calc(100dvh - var(--bar,66px))}
 nav,aside{width:var(--width);flex-shrink:0;overscroll-behavior:contain}
-nav{max-width:27vw}
+nav{max-width:27vw;display:flex;flex-direction:column;overflow:hidden;padding:0}
+nav[hidden]{display:none}
 aside{max-width:48vw}
 article{max-width:var(--article,900px)}
 section{scroll-margin-top:calc(var(--bar,66px) + 12px)}
@@ -102,6 +103,7 @@ header .menuBar button{border:0;background:transparent;border-radius:5px;color:i
 header .menuTab:hover,header .menuTab[aria-expanded=true]{background:#1485741a;color:#096859}
 .menuPopup{position:fixed;z-index:12;width:min(248px,94vw);box-sizing:border-box;background:white;border:1px solid #cedbd9;border-radius:9px;padding:5px;box-shadow:0 8px 26px #0b30252b;overflow:auto}
 header .menuPopup button,.menuPopup label{display:flex;width:100%;align-items:center;justify-content:space-between;box-sizing:border-box;text-align:left;min-height:34px;padding:6px 13px;font-size:14px}
+.menuPopup select{min-width:96px}
 .menuPopup hr{border:0;border-top:1px solid #829a963d;margin:5px 6px}
 header .menuPopup button:enabled:is(:hover,:focus-visible){background:#08796b;color:white}
 .night .menuPopup{background:#20353e;border-color:#48616b;box-shadow:0 10px 32px #0006}
@@ -112,7 +114,9 @@ header .menuPopup button:enabled:is(:hover,:focus-visible){background:#08796b;co
  header .menuBar button.menuTab{padding:6px 8px}
  .menuPopup button{min-height:40px}
 }
-.navHeading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-8px -6px 8px 0}
+.navHeading{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;padding:12px 12px 10px 18px;border-bottom:1px solid #d5e2e0;background:inherit}
+.night .navHeading{border-bottom-color:#38535c}
+.navBody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:10px 18px 24px}
 body .paneIcon{display:grid;place-items:center;flex:none;width:34px;height:34px;margin:0;padding:0;border:0;border-radius:8px;background:transparent;color:#55686b}
 .paneIcon::before{content:"";width:17px;height:15px;border:1.6px solid currentColor;border-radius:4px;background:linear-gradient(currentColor,currentColor) 5px center/1.5px 100% no-repeat}
 body .paneIcon:hover,body .paneIcon:focus-visible{background:#748c9128;color:#00695e}

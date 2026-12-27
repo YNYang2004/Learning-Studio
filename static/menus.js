@@ -10,22 +10,25 @@
   ['文件',courseButton,command('choose'),el('revealCourse'),null,command('exportPdf'),command('el(')],
   ['导航',backBtn,null,command('openLibrary'),graphLink],
   ['阅读',depthRow,el('expand'),null,focusBtn],
-  ['工具',command('centerOpen')]
+  ['工具',command('centerOpen')],
+  ['阅读设置',preferences]
  ]
  const settingsButton=button('设置',()=>{closeMenu();openReaderSettings()},bar)
  settingsButton.id='settingsButton'
- let current=null
+ let current=null, openedByHover=false
  function closeMenu(restore=false){
   if(!current)return
   const {trigger,popup}=current
   current=null
+  openedByHover=false
   popup.hidden=true
   trigger.setAttribute('aria-expanded','false')
   if(restore)trigger.focus({preventScroll:true})
  }
- function openMenu(item){
+ function openMenu(item,byHover=false){
   closeMenu()
   current=item
+  openedByHover=byHover
   const {trigger,popup}=item
   trigger.setAttribute('aria-expanded','true')
   popup.hidden=false
@@ -35,8 +38,14 @@
   popup.style.maxHeight=Math.max(60,innerHeight-rect.bottom-16)+'px'
  }
  const menus=groups.map(([name,...commands],i)=>{
-  const trigger=button(name,()=>current===item?closeMenu():openMenu(item),bar)
+  const trigger=button(name,()=>{
+   if(current===item){
+    if(openedByHover){openedByHover=false;return}
+    closeMenu()
+   }else openMenu(item)
+  },bar)
   trigger.className='menuTab'
+  if(name==='阅读设置')trigger.id='readingSettingsButton'
   const popup=document.createElement('div')
   popup.className='menuPopup'
   popup.id='readerMenu'+i
@@ -47,18 +56,18 @@
   const item={trigger,popup}
   for(const cmd of commands)popup.append(cmd===null?document.createElement('hr'):cmd)
   trigger.onpointerenter=e=>{
-   if(current&&current!==item&&e.pointerType==='mouse')openMenu(item)
+   if(current&&current!==item&&e.pointerType==='mouse')openMenu(item,true)
   }
   popup.addEventListener('click',e=>{
    if(e.target.closest('button')&&!e.target.closest('.tip'))closeMenu(true)
   },true)
-  popup.onchange=()=>closeMenu(true)
+  popup.onchange=()=>{if(!popup.contains(preferences))closeMenu(true)}
   return item
  })
  bar.onkeydown=e=>{
   if(e.target.closest('.tip')||e.altKey)return
   if(e.key==='Escape'&&current){e.preventDefault();closeMenu(true);return}
-  if(e.target===depth)return
+  if(e.target.tagName==='SELECT')return
   const index=menus.findIndex(m=>m.trigger===e.target||m.popup.contains(e.target))
   if(index<0)return
   if(['ArrowLeft','ArrowRight'].includes(e.key)){

@@ -91,6 +91,7 @@ async function openKnowledgeGraph() {
  button('−',()=>zoom(.8),controls)
  button('+',()=>zoom(1.25),controls)
  button(tr('适应窗口','Fit'),fit,controls)
+ button(tr('放入思考画布','Add to board'),()=>{dialog.close();window.thoughtBoard.document(focus.name)},controls)
  function fit() {
   const box = layer.getBBox()
   scale = Math.min(1.35,svg.clientWidth/(box.width+64),svg.clientHeight/(box.height+64))
@@ -132,6 +133,7 @@ async function openKnowledgeGraph() {
    dialog.close()
    if (focus.name !== doc.name) try { await openDoc(focus.name) } catch(e) { notify(e.message) }
   },info).className='kg-open'
+
   list(tr('反向链接','Backlinks'),focus.incoming)
   list(tr('指向','Outgoing'),focus.outgoing)
   line('p',tr('悬停查看直接关联，点击查看链接，拖动节点或画布，滚轮缩放。虚线连接章节。','Hover to preview neighbors. Click to inspect links. Drag nodes or pan, scroll to zoom. Dashed lines show sections.'))

@@ -67,6 +67,7 @@ book.addEventListener('click',e=>{
 })
 
 function jumpToRecord(id){
+ if(document.body.matches('.tbSplit,.tbFull'))return window.thoughtBoard.locate(activeNoteDoc().name,id)
  const card=el(id)
  if(!card||editing)return
  rememberJump()
@@ -76,22 +77,47 @@ function jumpToRecord(id){
 }
 
 function linkRecordSources(){
- const records=new Map(doc.records.map(r=>[r.id,r]))
+ const targetDoc=activeNoteDoc()
+ const records=new Map(targetDoc.records.map(r=>[r.id,r]))
  const locations=new Map()
+ const pdfLocations=new Map()
+ const isPdfSide=!!window.pdfViewer?.isPdfTarget()
  let number=0
- for(const r of doc.records){
+ let pdfNum=0
+ for(const r of targetDoc.records){
   if(r.parent||r.kind==='A')continue
+  if(r.source?.type==='pdf'){
+   pdfNum++
+   pdfLocations.set(r.id,{source:r.source,tag:(r.kind==='Q'?'Q':'N')+pdfNum})
+   continue
+  }
+  if(isPdfSide)continue
   const target=findBlock(r)||findBlock({source:r.source,anchor:r.source?.text})
   const mark=markRecord(r,target)
   const section=mark?.closest('section')||target
   if(section)locations.set(r.id,{section,mark})
  }
- for(const r of doc.records){
+ for(const r of targetDoc.records){
   let root=r
   const seen=new Set()
   while(root.parent&&records.has(root.parent)&&!seen.has(root.id)){
    seen.add(root.id)
    root=records.get(root.parent)
+  }
+  const pdfLoc=pdfLocations.get(root.id)
+  if(pdfLoc){
+   const card=el(r.id)
+   if(r.id===root.id){
+    const prefix=pdfLoc.tag+' · p.'+(pdfLoc.source.page||1)+' · '
+    card.querySelector('.record-time').prepend(prefix)
+   }
+   const back=button('回到原文',()=>{
+    if(editing)return
+    if(narrow.matches)side.hidden=true
+    window.pdfViewer?.jumpToSource(pdfLoc.source,root.id)
+   },card)
+   card.insertBefore(back,card.querySelector(':scope > button'))
+   continue
   }
   const loc=locations.get(root.id)
   if(!loc)continue

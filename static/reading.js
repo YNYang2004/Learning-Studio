@@ -1,7 +1,7 @@
 const draftStatus=document.createElement('small')
 draftStatus.setAttribute('role','status')
 draft.after(draftStatus)
-function draftKey(){return 'ls.draft.'+JSON.stringify([doc.workspace,doc.name])}
+function draftKey(){const t=activeNoteDoc()||doc;return 'ls.draft.'+JSON.stringify([t.workspace,t.name])}
 function saveDraft(){
  clearTimeout(draftTimer)
  if(restoring||!doc||doc.workspace==='pdf'||draft.querySelector('.uploading'))return
@@ -25,7 +25,8 @@ function restoreDraft(){
   anchor=saved.anchor||''
   source=saved.source
   state=saved.state
-  parentID=doc.records.some(r=>r.id===saved.parentID)?saved.parentID:''
+  const target=activeNoteDoc()||doc
+  parentID=target.records.some(r=>r.id===saved.parentID)?saved.parentID:''
   inlineAfter=parentID
   attachments(quote,anchor||'选中正文即可提问')
   const top=side.scrollTop
@@ -206,16 +207,15 @@ async function openLibrary(){
  library.showModal()
  search.focus()
 }
-const preferences=document.createElement('details')
-preferences.innerHTML='<summary>阅读设置</summary>'
+const preferences=document.createElement('div')
+preferences.id='readingPrefs'
 for(const [label,key,values,unit] of [
  ['字号','font-size',[14,16,18,20,22,24],'px'],
  ['行距','line-height',[1.4,1.6,1.85,2,2.3],''],
  ['正文宽度','max-width',[600,720,840,960,1200],'px']
 ]){
  const row=document.createElement('label'), choices=document.createElement('select')
- row.append(label+' ',choices)
- row.style.cssText='display:block;margin:8px 0'
+ row.append(label,choices)
  preferences.append(row)
  choices.add(new Option('默认',''))
  for(const val of values)choices.add(new Option(val+unit,val+unit))

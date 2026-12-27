@@ -29,7 +29,8 @@ def build_ask_payload(d, ports_mod, templates_mod, resolve_ws, locate_fn, lock, 
         with lock:
             ws = resolve_ws(d.get('workspace'))
             lesson = locate_fn(d.get('name'), ws)
-            images = re.findall(r'!\[[^\]\n]*\]\((images/[0-9a-f]{32}\.png)\)', d['text'])
+            combined_text = str(d.get('anchor', '')) + '\n' + str(d.get('text', ''))
+            images = list(dict.fromkeys(re.findall(r'!\[[^\]\n]*\]\((images/[0-9a-f]{32}\.png)\)', combined_text)))
             if not 1 <= len(images) <= 4:
                 raise ValueError('请粘贴 1 至 4 张截图')
             content = [dict(type='text', text=msg)]

@@ -1,10 +1,11 @@
 from pathlib import Path
-import re, json, hashlib, uuid, time, threading, sys, os
+import re, json, hashlib, uuid, time, threading, sys, os, mimetypes
+mimetypes.add_type('text/javascript', '.mjs')
 from flask import Flask,Response,request,jsonify,abort,send_from_directory,stream_with_context
 import requests, subprocess, collaboration as coop, storage, model_client, cli as studio_cli
 from tools import ports, explorer_window
 import teaching_templates as templates
-import pdf_sources
+import pdf_sources, thought_board
 
 safe_course_name=storage.safe_course_name
 validate_folder=storage.validate_folder
@@ -23,6 +24,10 @@ def create_course_folder(name,location='courses',parent_path='',goal=''):
 def select_folder():
     code="import tkinter as t;from tkinter import filedialog;w=t.Tk();w.withdraw();w.attributes('-topmost',True);print(filedialog.askdirectory(parent=w,title='打开文件夹',mustexist=True))"
     return subprocess.check_output([sys.executable,'-X','utf8','-c',code],encoding='utf8').strip()
+def select_pdfs():
+    code="import json,tkinter as t;from tkinter import filedialog;w=t.Tk();w.withdraw();w.attributes('-topmost',True);print(json.dumps(list(filedialog.askopenfilenames(parent=w,title='添加 PDF 资料',filetypes=[('PDF 文件','*.pdf')])),ensure_ascii=False))"
+    raw=subprocess.check_output([sys.executable,'-X','utf8','-c',code],encoding='utf8').strip()
+    return json.loads(raw) if raw else []
 
 root=Path(__file__).resolve().parent
 courses=root/'courses'
@@ -186,6 +191,17 @@ def import_pdf():
             return jsonify(ingest(locate(request.form['name'],ws),request.files['pdf'].read(),request.form.get('key','').strip()))
     except Exception as e:return jsonify(error=str(e)),400
 
+@app.post('/upload-pdf')
+def upload_pdf():
+    try:
+        file=request.files.get('pdf')
+        if not file:raise ValueError('缺少 PDF 文件')
+        with lock:
+            ws=resolve_workspace(request.form.get('workspace'))
+            counts=pdf_sources.save_uploaded_pdf(statefile,ws,file.filename,file.read())
+            return jsonify(ok=True,registered=list(counts),**pdf_sources.metadata(statefile,ws))
+    except Exception as e:return jsonify(error=str(e)),400
+
 def build_ask_payload(d,stream=False):
     return model_client.build_ask_payload(d,ports,templates,resolve_workspace,locate,lock,stream=stream)
 
@@ -203,6 +219,16 @@ def api():
     d=request.get_json()
     try:
         op=d['op']
+        if op in ('boardLoad','boardSave','boardPublish','boardPreview','boardAsk'):
+            if not d.get('workspace'):
+                raise ValueError('缺少课题目录')
+            ws=resolve_workspace(d['workspace'])
+            if op in ('boardPreview','boardAsk'):
+                return jsonify(thought_board.prepare(ws,d,locate,templates,ports))
+            with lock:
+                if op=='boardPublish':
+                    return jsonify(thought_board.publish(ws,d))
+                return jsonify(thought_board.layout(ws,d))
         if op=='templates':
             with lock:
                 ws=resolve_workspace(d.get('workspace'))
@@ -220,6 +246,13 @@ def api():
         if op=='pickParent':
             chosen=select_folder()
             return jsonify(path=chosen or '')
+        if op=='pickPdf':
+            picked=select_pdfs()
+            if not picked:return jsonify(cancel=True)
+            with lock:
+                ws=resolve_workspace(d.get('workspace'))
+                counts=pdf_sources.register(statefile,ws,[Path(x) for x in picked])
+                return jsonify(ok=True,registered=list(counts),**pdf_sources.metadata(statefile,ws))
         if op=='createCourse':
             with lock:
                 target,lesson_name,clean_title,goal_text=create_course_folder(
@@ -293,11 +326,30 @@ def api():
                 remember(n,folder=ws,touch_global=(ws==courses))
                 return jsonify(**data,files=names,workspace=str(ws),**pdf_sources.metadata(statefile,ws),position=shelf.get('positions',{}).get(n),
                                understood=load_progress(ws)['understood'],badges=lesson_badges(ws))
+            if op=='registerPdfPath':
+                raw_lines=[line.strip().strip('"').strip("'") for line in str(d.get('path','')).splitlines() if line.strip()]
+                if not raw_lines:raise ValueError('请输入有效的 PDF 文件路径')
+                paths=[]
+                allowed_courses=(root/'courses').resolve()
+                for item in raw_lines:
+                    p=Path(item).expanduser().resolve(strict=True)
+                    if p.is_relative_to(root) and not p.is_relative_to(allowed_courses):
+                        raise ValueError('禁止登记工程程序目录中的文件')
+                    paths.append(p)
+                counts=pdf_sources.register(statefile,ws,paths)
+                return jsonify(ok=True,registered=list(counts),**pdf_sources.metadata(statefile,ws))
+            if op=='pdfNote':
+                pdf_name=str(d.get('pdf','')).strip()
+                rel,exists=pdf_sources.ensure_note(statefile,ws,pdf_name,create=bool(d.get('create')))
+                note_doc=read(rel,ws) if exists else None
+                return jsonify(exists=exists,pdf=pdf_name,note=rel,doc=note_doc,files=files(ws),
+                               understood=load_progress(ws)['understood'],badges=lesson_badges(ws),
+                               **pdf_sources.metadata(statefile,ws))
             if op=='library':
                 lessons=[]
                 for name in files(ws):
                     data=parse_lesson(name,(ws/name).read_bytes())
-                    lessons.append(dict(name=name,body=data['body'],records=data['records']))
+                    lessons.append(dict(name=name,body=data['body'],records=data['records'],rev=data['rev']))
                 return jsonify(lessons=lessons,understood=load_progress(ws)['understood'],badges=lesson_badges(ws))
             if op=='understood':
                 prog=load_progress(ws)

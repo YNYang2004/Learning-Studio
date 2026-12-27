@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/static/help.css">
 <link rel="stylesheet" href="/static/reader.css">
 <link rel="stylesheet" href="/static/home.css">
+<link rel="stylesheet" href="/static/pdf-viewer.css">
 <header>
  <div class="brand"><button class="paneIcon openNav" aria-controls="nav" aria-expanded="false" aria-label="展开左侧栏" title="展开左侧栏" onclick="togglePane(nav)"></button><img src="/static/logo.jpg" alt=""><strong>Learning Studio</strong></div>
  <button onclick="openLibrary()">学习中心 · 搜索</button>
@@ -32,9 +33,44 @@
 <div id="toast" hidden role="status" aria-live="polite"></div>
 <main>
  <nav id="nav"></nav>
- <article><div id="book"></div><div id="paper"></div></article>
+ <div id="stage">
+  <article><div id="book"></div><div id="paper"></div></article>
+  <div id="pdfSplitter" class="pdf-splitter" hidden role="separator" aria-orientation="vertical" aria-label="调整课文与 PDF 分屏宽度" tabindex="0"></div>
+  <section id="pdfPane" hidden aria-label="PDF 阅读器">
+   <div class="pdf-toolbar">
+    <div class="pdf-title-group">
+     <span id="pdfTitle" class="pdf-title"></span>
+     <span id="pdfNoteHint" class="pdf-note-hint"></span>
+    </div>
+    <div class="pdf-controls">
+     <button id="pdfPrev" type="button" title="上一页">‹</button>
+     <span class="pdf-page-jump"><input id="pdfPageInput" type="number" min="1" value="1" aria-label="页码"> / <span id="pdfPageTotal">0</span></span>
+     <button id="pdfNext" type="button" title="下一页">›</button>
+     <span class="pdf-sep"></span>
+     <button id="pdfZoomOut" type="button" title="缩小">−</button>
+     <button id="pdfFitWidth" type="button" title="适应宽度">100%</button>
+     <button id="pdfZoomIn" type="button" title="放大">+</button>
+     <span class="pdf-sep"></span>
+     <button id="pdfSelectMode" type="button" class="pdf-mode active" title="划词模式">划词</button>
+     <button id="pdfCropMode" type="button" class="pdf-mode" title="矩形框选截图提问">框选</button>
+     <span class="pdf-sep"></span>
+     <button id="pdfLassoMode" type="button" class="pdf-mode" title="沿轮廓圈选截图">套索</button>
+     <button id="pdfToggleView" type="button" title="一键放大为纯 PDF 阅读">纯 PDF</button>
+     <a id="pdfExternalLink" class="pdf-ext-btn" target="_blank" rel="noopener noreferrer" title="在新标签打开原 PDF">新标签</a>
+     <button id="pdfClose" type="button" title="关闭 PDF">关闭</button>
+    </div>
+   </div>
+   <div id="pdfScroll" class="pdf-scroll">
+    <div id="pdfPages" class="pdf-pages"></div>
+   </div>
+  </section>
+ </div>
  <aside id="side">
   <div class="sideHeading"><button class="paneIcon rightPane" aria-controls="side" aria-expanded="true" aria-label="收起思考栏" title="收起思考栏" onclick="togglePane(side)"></button><b>我的思考</b><button id="newThought" aria-controls="composer" aria-expanded="false" onclick="toggleThought()">＋ 新建思考</button></div>
+  <div id="thoughtTargetBar" class="thought-target-bar" hidden>
+   <button id="targetPdfBtn" type="button" class="active">PDF 笔记</button>
+   <button id="targetLessonBtn" type="button">课文笔记</button>
+  </div>
   <div id="composer" hidden>
    <div id="quote">选中正文即可提问</div>
    <div contenteditable="true" role="textbox" aria-label="思考草稿" id="draft" data-hint="写下疑问，或粘贴截图"></div>
@@ -55,12 +91,14 @@
  </aside>
 </main>
 <div id="pop" hidden><button onclick="pick()">提问 / 批注</button><button onclick="if(pick())instant(true)">快速解释</button></div>
+<div id="pdfPop" hidden></div>
 <script src="/static/marked.min.js"></script>
 <script src="/static/purify.min.js"></script>
 <script src="/static/katex.min.js"></script>
 <script src="/static/auto-render.min.js"></script>
 <link rel="stylesheet" href="/static/graph.css">
 <script src="/static/pdf-links.js"></script>
+<script src="/static/pdf-viewer.js"></script>
 <script src="/static/graph.js"></script>
 <script src="/static/app.js"></script>
 <script src="/static/marks.js"></script>
@@ -75,4 +113,6 @@
 <script src="/static/i18n.js"></script>
 <script src="/static/settings.js"></script>
 <script src="/static/help.js"></script>
+<link rel="stylesheet" href="/static/board.css">
+<script src="/static/board.js"></script>
 </html>

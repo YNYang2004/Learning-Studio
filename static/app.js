@@ -23,6 +23,26 @@ function notify(msg, ms = 3400, actionLabel = '', actionFn = null) {
 let doc, anchor = '', parentID = '', state = null, selected = '', editing = false
 const tabWorkspace = new URLSearchParams(location.search).get('folder') || ''
 
+function activeNoteDoc() {
+ return window.pdfViewer?.isPdfTarget() ? window.pdfViewer.getNoteDoc() : doc
+}
+
+function setActiveNoteDoc(next) {
+ if (window.pdfViewer?.isPdfTarget()) window.pdfViewer.setNoteDoc(next)
+ else doc = next
+}
+
+function syncSideForActiveTarget() {
+ if (!doc) return
+ if (typeof draftObserver !== 'undefined') draftObserver.disconnect()
+ draft.value = ''; inlineAfter = anchor = parentID = ''; state = null; source = null
+ actions.hidden = true; reply.textContent = ''; showThought(false)
+ quote.textContent = window.pdfViewer?.isPdfTarget() ? '在 PDF 中划词或框选即可提问' : '选中正文即可提问'
+ refreshRecords()
+ if (typeof restoreDraft === 'function') restoreDraft()
+ if (typeof observeDraft === 'function') observeDraft()
+}
+
 async function api(op, args = {}) {
  let r = await fetch('/api', {
   method: 'POST',
@@ -124,6 +144,9 @@ function discardDraft() {
 
 function pick() {
  pop.hidden = true
+ if (window.pdfViewer?.isOpen() && window.pdfViewer.isPdfTarget()) {
+  window.pdfViewer.switchThoughtTarget('lesson')
+ }
  if (draft.value) { showThought(true); return false }
  focusAt(selected, '', null, selectionBlock)
  if (pendingSlices.length) source = { ...pendingSlices[0], slices: pendingSlices }
@@ -144,9 +167,10 @@ document.onmouseup = e => {
  }
 }
 
-function asset(path) {
- const base = '/asset/' + doc.name.split('/').slice(0, -1).concat(path).join('/')
- return doc?.workspace && doc.workspace !== 'pdf' ? base + '?ws=' + encodeURIComponent(doc.workspace) : base
+function asset(path, targetDoc) {
+ const d = targetDoc || activeNoteDoc() || doc
+ const base = '/asset/' + d.name.split('/').slice(0, -1).concat(path).join('/')
+ return d?.workspace && d.workspace !== 'pdf' ? base + '?ws=' + encodeURIComponent(d.workspace) : base
 }
 
 function protectMath(text) {
@@ -172,7 +196,7 @@ function restoreMath(box, math) {
 function markup(box, text) {
  const [md, math] = protectMath(text)
  box.innerHTML = DOMPurify.sanitize(marked.parse(md), { SANITIZE_NAMED_PROPS: true })
- for (let img of box.querySelectorAll('img')) img.src = asset(img.getAttribute('src'))
+ for (let img of box.querySelectorAll('img')) img.src = asset(img.getAttribute('src'), doc)
  restoreMath(box, math)
  renderMathInElement(box, {
   delimiters: [
@@ -188,13 +212,16 @@ function markup(box, text) {
 let previous = null
 async function removeRecord(r) {
  if (editing) return notify('请先完成正文编辑')
+ const target = activeNoteDoc()
  let ids = new Set([r.id])
- for (let x of doc.records) if (ids.has(x.parent)) ids.add(x.id)
+ for (let x of target.records) if (ids.has(x.parent)) ids.add(x.id)
  if (!confirm('删除这条记录' + (ids.size > 1 ? '及关联的 ' + (ids.size - 1) + ' 条回答或追问' : '') + '？删除后可立即撤销。')) return
- let old = doc.rev
- doc = await api('delete', { id: r.id })
- if (doc.rev === old) return notify('删除没有生效，请重启 Learning Studio 后再试')
- previous = { old, rev: doc.rev, name: doc.name }
+ let old = target.rev
+ const updated = await api('delete', { name: target.name, rev: target.rev, id: r.id })
+ if (updated.rev === old) return notify('删除没有生效，请重启 Learning Studio 后再试')
+ setActiveNoteDoc(updated)
+ if (doc && updated.files) { doc.files = updated.files; doc.badges = updated.badges; doc.understood = updated.understood }
+ previous = { old, rev: updated.rev, name: updated.name }
  if (ids.has(parentID)) { parentID = ''; inlineAfter = '' }
  reply.textContent = ''
  actions.hidden = true
@@ -203,27 +230,35 @@ async function removeRecord(r) {
 
 async function undoDelete() {
  if (editing) return notify('请先完成正文编辑')
- doc = await api('undo', { previous: previous.old })
+ const target = activeNoteDoc()
+ const updated = await api('undo', { name: target.name, rev: target.rev, previous: previous.old })
+ setActiveNoteDoc(updated)
+ if (doc && updated.files) { doc.files = updated.files; doc.badges = updated.badges; doc.understood = updated.understood }
  previous = null
  refreshRecords()
 }
 
 async function versions() {
- let data = await api('versions'), list = el('versionsList'), save = el('restoreVersion')
+ const target = activeNoteDoc()
+ if (target.exists === false) return notify('当前 PDF 尚未产生伴生笔记文件')
+ let data = await api('versions', { name: target.name, rev: target.rev }), list = el('versionsList'), save = el('restoreVersion')
  list.textContent = data.items.length ? '' : '暂无历史版本'
  save.hidden = true
  el('verText').textContent = ''
  el('versionsBox').showModal()
  for (let v of data.items) button(v.date + ' · ' + v.size + ' B · ' + v.rev.slice(0, 7), async () => {
-  let result = await api('preview', { previous: v.rev })
+  let result = await api('preview', { name: target.name, rev: target.rev, previous: v.rev })
   el('verText').textContent = result.text
   save.hidden = false
   save.onclick = async () => {
    if (editing || draft.value) return notify('请先保存草稿')
    if (!confirm('整篇恢复为预览版本，包括问答记录？当前版本会保留备份。')) return
-   doc = await api('undo', { previous: v.rev })
+   const updated = await api('undo', { name: target.name, rev: target.rev, previous: v.rev })
+   setActiveNoteDoc(updated)
+   if (doc && updated.files) { doc.files = updated.files; doc.badges = updated.badges; doc.understood = updated.understood }
    el('versionsBox').close()
-   redrawLesson()
+   if (window.pdfViewer?.isPdfTarget()) refreshRecords()
+   else redrawLesson()
   }
  }, list)
 }
@@ -234,7 +269,9 @@ async function reloadLesson() {
  try {
   const prevBody = doc.body, prevFiles = JSON.stringify(doc.files || [])
   const next = await api('read', { name: doc.name })
-  if (parentID && !next.records.some(r => r.id === parentID)) { parentID = ''; inlineAfter = '' }
+  if (window.pdfViewer?.isOpen()) await window.pdfViewer.refreshNote()
+  const active = activeNoteDoc()
+  if (parentID && !active.records.some(r => r.id === parentID)) { parentID = ''; inlineAfter = '' }
   const sameBody = next.body === prevBody && JSON.stringify(next.files || []) === prevFiles
   doc = next
   el('stale').hidden = true
@@ -247,15 +284,16 @@ async function reloadLesson() {
 setInterval(async () => {
  if (!doc || doc.workspace === 'pdf' || document.hidden) return
  let current = doc
+ const checkTarget = (window.pdfViewer?.isPdfTarget() && activeNoteDoc()?.exists !== false) ? activeNoteDoc() : doc
  try {
   let res = await fetch('/api', {
    method: 'POST',
    headers: { 'Content-Type': 'application/json' },
-   body: JSON.stringify({ op: 'revision', workspace: doc.workspace, name: doc.name })
+   body: JSON.stringify({ op: 'revision', workspace: doc.workspace, name: checkTarget.name })
   })
   let data = await res.json()
   if (current === doc) {
-   const changed = data.rev !== doc.rev
+   const changed = data.rev !== checkTarget.rev
    const filesChanged = Array.isArray(data.files) && JSON.stringify(data.files) !== JSON.stringify(doc.files || [])
    el('stale').hidden = !(changed || filesChanged)
   }
@@ -337,25 +375,102 @@ function updateNavBadges() {
  }
 }
 
-function draw(preserve = false) {
- const old = [...book.children]
- const frames = preserve ? [...book.querySelectorAll('iframe')] : []
- delete book.dataset.exercise
- nav.innerHTML = '<div class="navHeading"><b>课程目录</b><button class="paneIcon" aria-controls="nav" aria-expanded="true" aria-label="收起左侧栏" title="收起左侧栏" onclick="togglePane(nav)"></button></div>'
- nav.title = doc.workspace
- button('知识图谱', openKnowledgeGraph, nav).id = 'openGraph'
- nav.append(preferences)
+function navScroller() { return nav.querySelector('.navBody') || nav }
+
+function renderNavList() {
+ const container = navScroller()
+ const oldBtns = [...container.querySelectorAll('button.nav-lesson')]
+ oldBtns.forEach(b => b.remove())
+ const hr = container.querySelector('hr')
  const ordered = [...doc.files.filter(isMapFile), ...doc.files.filter(f => !isMapFile(f))]
  for (let f of ordered) {
-  const btn = button('', () => openDoc(f), nav)
+  const btn = document.createElement('button')
+  btn.onclick = () => openDoc(f)
   btn.className = 'nav-lesson' + (isMapFile(f) ? ' nav-map' : '') + (f === doc.name ? ' nav-active' : '')
   btn.dataset.lesson = f
   const title = document.createElement('span'); title.className = 'nav-title'; title.textContent = f.replace(/\.md$/i, '')
   const wrap = document.createElement('span'); wrap.className = 'nav-badges'; wrap.hidden = true
   btn.append(title, wrap)
+  if (hr) hr.before(btn)
+  else container.append(btn)
  }
  updateNavBadges()
- nav.append(document.createElement('hr'))
+}
+
+function updatePdfNavActive() {
+ const cur = window.pdfViewer?.isOpen() ? window.pdfViewer.activePdf : ''
+ for (const btn of nav.querySelectorAll('.nav-pdf-item')) {
+  btn.classList.toggle('active', !!cur && btn.dataset.pdf === cur)
+ }
+}
+
+function renderPdfNavSection() {
+ const container = navScroller()
+ let sec = container.querySelector('#navPdfSection')
+ if (!sec) {
+  sec = document.createElement('div')
+  sec.id = 'navPdfSection'
+  sec.className = 'nav-pdf-section'
+  sec.addEventListener('dragover', e => {
+   if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); sec.classList.add('drag-over') }
+  })
+  sec.addEventListener('dragleave', () => sec.classList.remove('drag-over'))
+  sec.addEventListener('drop', e => {
+   e.preventDefault()
+   sec.classList.remove('drag-over')
+   const file = [...(e.dataTransfer.files || [])].find(f => f.name.toLowerCase().endsWith('.pdf'))
+   if (file && window.pdfViewer) window.pdfViewer.uploadDroppedPdf(file)
+  })
+  container.append(sec)
+ }
+ sec.replaceChildren()
+ const head = document.createElement('div')
+ head.className = 'nav-pdf-head'
+ const title = document.createElement('b')
+ title.textContent = 'PDF 资料'
+ const acts = document.createElement('span')
+ acts.className = 'nav-pdf-actions'
+ button('＋ 添加', () => window.pdfViewer?.pickAndRegisterPdf(), acts).title = '选择本地 PDF 文件登记到当前课程'
+ button('粘贴路径', () => window.pdfViewer?.openPdfPathDialog(), acts).title = '粘贴本地 PDF 路径登记'
+ head.append(title, acts)
+ sec.append(head)
+ const list = doc?.pdfSources || []
+ if (!list.length) {
+  const empty = document.createElement('div')
+  empty.className = 'nav-pdf-empty'
+  empty.textContent = '可点击添加或拖入 PDF'
+  sec.append(empty)
+  return
+ }
+ for (const name of list) {
+  const btn = document.createElement('button')
+  btn.className = 'nav-pdf-item'
+  btn.dataset.pdf = name
+  btn.title = name
+  const label = document.createElement('span')
+  label.className = 'nav-title'
+  label.textContent = name
+  const pages = doc.pdfMeta?.[name]?.pages
+  const count = document.createElement('span')
+  count.className = 'pdf-pages-count'
+  count.textContent = pages ? pages + ' 页' : ''
+  btn.append(label, count)
+  btn.onclick = () => window.pdfViewer?.openPdf(name, { mode: 'split' })
+  sec.append(btn)
+ }
+ updatePdfNavActive()
+}
+
+function draw(preserve = false) {
+ const old = [...book.children]
+ const frames = preserve ? [...book.querySelectorAll('iframe')] : []
+ delete book.dataset.exercise
+ nav.innerHTML = '<div class="navHeading"><b>课程目录</b><button class="paneIcon" aria-controls="nav" aria-expanded="true" aria-label="收起左侧栏" title="收起左侧栏" onclick="togglePane(nav)"></button></div><div class="navBody"></div>'
+ const navBody = navScroller()
+ nav.title = doc.workspace
+ button('知识图谱', openKnowledgeGraph, navBody).id = 'openGraph'
+ navBody.append(document.createElement('hr'))
+ renderNavList()
  const linkLesson = readerLinks(doc)
  const linkPDF = pdfLinker(doc)
  let pos = 0
@@ -376,11 +491,11 @@ function draw(preserve = false) {
   linkLesson(box)
   let h = box.querySelector('h2')
   if (h && book.dataset.exercise) { let area = document.createElement('div'); area.className = 'space'; box.before(area); delete book.dataset.exercise }
-  if (h) button(h.textContent, () => { rememberJump(); box.scrollIntoView(); if (narrow.matches) nav.hidden = true }, nav)
+  if (h) button(h.textContent, () => { rememberJump(); box.scrollIntoView(); if (narrow.matches) nav.hidden = true }, navBody)
   for (let a of box.querySelectorAll('a')) {
    let href = a.getAttribute('href') || ''
    if (!href.endsWith('.html') || href.includes(':')) continue
-   a.href = asset(href); a.target = '_blank'
+   a.href = asset(href, doc); a.target = '_blank'
    const i = frames.findIndex(f => f.src === a.href)
    if (i >= 0 && a.parentNode.moveBefore) { a.parentNode.moveBefore(frames.splice(i, 1)[0], a.nextSibling); continue }
    let frame = document.createElement('iframe'); frame.sandbox = 'allow-scripts'; frame.src = a.href; a.after(frame)
@@ -419,6 +534,7 @@ function draw(preserve = false) {
   if (/^## .*练习/.test(tok.raw)) book.dataset.exercise = '1'
  }
  if (book.dataset.exercise) { let a = document.createElement('div'); a.className = 'space'; book.append(a) }
+ renderPdfNavSection()
  old.forEach(node => node.remove())
  drawRecords()
  depth.onchange()
@@ -432,13 +548,15 @@ function refreshRecords() {
  }
  drawRecords()
  updateNavBadges()
+ window.pdfViewer?.renderAllMarks()
  side.scrollTop = top
 }
 
 function drawRecords() {
+ const target = activeNoteDoc()
  historyList.replaceChildren()
- el('undoBtn').hidden = !(previous && previous.name === doc.name && previous.rev === doc.rev)
- for (let r of doc.records) {
+ el('undoBtn').hidden = !(previous && previous.name === target.name && previous.rev === target.rev)
+ for (let r of target.records) {
   let div = document.createElement('div'); div.className = 'entry'; div.id = r.id
   function part(where, cls, text) {
    let item = document.createElement('div'); item.className = cls; item.textContent = text; where.append(item); return item
@@ -453,13 +571,25 @@ function drawRecords() {
   const content = part(div, 'record-body', '')
   if (r.kind === 'A') answerView(content, r.text); else attachments(content, r.text)
   if (r.state) part(div, 'record-ref', JSON.stringify(r.state))
+  if (r.kind === 'A') {
+   let excerpt = ''
+   const branch = button('选段追问', () => window.thoughtBoard.fromAnswer(target, r, excerpt), div)
+   branch.hidden = true
+   content.addEventListener('mouseup', () => {
+    const s = getSelection()
+    excerpt = s.rangeCount && content.contains(s.getRangeAt(0).commonAncestorContainer) ? s.toString().trim() : ''
+    branch.hidden = !excerpt
+   })
+  }
   historyList.append(div)
+  button('画布', () => window.thoughtBoard.locate(target.name, r.id), div)
   button('删除', () => removeRecord(r), div)
   button('追问', () => focusAt(r.text, r.id, r.state), div)
  }
  linkRecordSources()
  arrangeThreads()
  placeComposer()
+ window.thoughtBoard?.refresh()
  paper.textContent = '自由思考区\n\n\n\n\n' + doc.records.map(r => r.anchor + '\n' + r.text).join('\n\n')
 }
 
@@ -477,7 +607,7 @@ function bookmark() {
  let index = blocks.findIndex(b => b.getBoundingClientRect().bottom > line)
  let node = blocks[index]
  let position = {
-  y: scrollY, side: side.scrollTop, nav: nav.scrollTop, index,
+  y: scrollY, side: side.scrollTop, nav: navScroller().scrollTop, index,
   key: node ? keyOf(node) : '', offset: node ? node.getBoundingClientRect().top - line : 0,
   depth: depth.selectedIndex, open: [...book.querySelectorAll('details')].map(d => d.open)
  }
@@ -490,7 +620,8 @@ function bookmark() {
 function schedule() { if (!restoring) { clearTimeout(timer); timer = setTimeout(bookmark, 350) } }
 addEventListener('scroll', schedule, { passive: true })
 addEventListener('pagehide', bookmark)
-for (const pane of [side, nav]) pane.addEventListener('scroll', schedule, { passive: true })
+side.addEventListener('scroll', schedule, { passive: true })
+nav.addEventListener('scroll', schedule, { passive: true, capture: true })
 document.addEventListener('visibilitychange', () => { if (document.hidden) bookmark() })
 depth.addEventListener('change', schedule)
 book.addEventListener('toggle', schedule, true)
@@ -510,7 +641,7 @@ async function resumePage() {
  }
  scrollTo(0, y)
  side.scrollTop = p?.side || 0
- nav.scrollTop = p?.nav || 0
+ navScroller().scrollTop = p?.nav || 0
  restoring = false
 }
 
@@ -521,6 +652,7 @@ async function openDoc(name, back = false) {
  await bookmark()
  restoring = true
  try { doc = await api('read', { name }) } catch (e) { restoring = false; throw e }
+ window.pdfViewer?.ensureLessonVisible()
  draftObserver.disconnect()
  draft.value = ''; inlineAfter = anchor = parentID = ''; state = null; source = null
  actions.hidden = true; reply.textContent = ''; showThought(false)
@@ -537,25 +669,43 @@ async function record(kind) {
  if (draft.querySelector('.uploading')) return notify('请等待截图上传完成')
  let text = draft.value
  if (!text.trim()) return
- doc = await api('add', { kind, text, anchor, parent: parentID, state, source })
+ let target = activeNoteDoc()
+ if (window.pdfViewer?.isPdfTarget() && target.exists === false) {
+  target = await window.pdfViewer.ensureNoteFile()
+ }
+ const updated = await api('add', { name: target.name, rev: target.rev, kind, text, anchor, parent: parentID, state, source })
+ setActiveNoteDoc(updated)
+ if (doc && updated.files) { doc.files = updated.files; doc.badges = updated.badges; doc.understood = updated.understood }
  if (draft.value === text) { draft.value = ''; discardDraft() }
  refreshRecords()
- return doc.records.at(-1)
+ return activeNoteDoc().records.at(-1)
 }
 
-async function instant(quick) {
- const withImages = !quick && !!draft.querySelector('.attachment') && confirm('将本次问题中的截图一并交给本机视觉模型？取消则只发送文字。')
- let orig = doc.name, blockNode = findBlock({ source, anchor }), ctxText = blockNode ? blockNode.textContent.replace(/编辑|◉/g, '').trim().slice(0, 1500) : ''
+async function instant(quick, opts = {}) {
+ const hasImg = !!(draft.querySelector('.attachment') || quote.querySelector('.attachment'))
+ const withImages = quick
+  ? Boolean(opts.withImages && hasImg)
+  : (hasImg && confirm('将本次问题中的截图一并交给本机视觉模型？取消则只发送文字。'))
+ const isPdf = !!window.pdfViewer?.isPdfTarget()
+ let target = activeNoteDoc()
+ let origName = target.name
+ let blockNode = isPdf ? null : findBlock({ source, anchor })
+ let ctxText = isPdf
+  ? window.pdfViewer.getContextText().slice(0, 1500)
+  : (blockNode ? blockNode.textContent.replace(/编辑|◉/g, '').trim().slice(0, 1500) : '')
  let q = quick ? null : await record('Q')
  if (!quick && !q) return
+ target = activeNoteDoc()
+ origName = target.name
  let context = q?.anchor ?? anchor
+ const askLessonName = target.exists === false ? doc.name : target.name
  actions.hidden = true
  reply.textContent = '正在查询本地模型…'
  try {
   const res = await fetch('/ask-stream', {
    method: 'POST',
    headers: { 'Content-Type': 'application/json' },
-   body: JSON.stringify({ workspace: doc.workspace, name: doc.name, withImages, anchor: context, context: ctxText, text: q?.text || '用两句话解释这个术语' })
+   body: JSON.stringify({ workspace: doc.workspace, name: askLessonName, withImages, anchor: context, context: ctxText, text: q?.text || (withImages ? '请结合截图和引用内容简明解释这一部分' : '用两句话解释这个术语') })
   })
   if (!res.ok || !res.body) throw Error('stream unavailable')
   const reader = res.body.getReader(), decoder = new TextDecoder()
@@ -572,15 +722,21 @@ async function instant(quick) {
     if (evt.error) throw Error(evt.error)
     if (evt.delta) {
      acc += evt.delta
-     if (orig === doc.name && Date.now() - lastDraw > 60) { answerView(reply, acc); lastDraw = Date.now() }
+     if (origName === activeNoteDoc()?.name && Date.now() - lastDraw > 60) { answerView(reply, acc); lastDraw = Date.now() }
     }
     if (evt.done) finalAns = evt.answer ?? acc
    }
   }
   const answer = finalAns ?? acc
-  if (orig !== doc.name || !answer) return
+  if (origName !== activeNoteDoc()?.name || !answer) return
   if (quick) { reply.dataset.raw = answer; answerView(reply, answer); actions.hidden = false }
-  if (q) { doc = await api('add', { kind: 'A', text: answer, anchor: q.anchor, parent: q.id }); reply.textContent = ''; actions.hidden = true; refreshRecords() }
+  if (q) {
+   const cur = activeNoteDoc()
+   const updated = await api('add', { name: cur.name, rev: cur.rev, kind: 'A', text: answer, anchor: q.anchor, parent: q.id })
+   setActiveNoteDoc(updated)
+   if (doc && updated.files) { doc.files = updated.files; doc.badges = updated.badges; doc.understood = updated.understood }
+   reply.textContent = ''; actions.hidden = true; refreshRecords()
+  }
  } catch { reply.textContent = quick ? '暂时无法解释' : '问题已保留，请稍后查看收件箱' }
 }
 

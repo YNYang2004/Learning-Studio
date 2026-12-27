@@ -17,6 +17,12 @@ function pdfLinker(lesson) {
   a.rel = 'noopener noreferrer'
   a.title = name+' · p'+page
   a.textContent = label
+  a.onclick = event => {
+   if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return
+   if (!window.pdfViewer) return
+   event.preventDefault()
+   window.pdfViewer.openPdf(name, { page: Number(page) || 1, mode: 'split' })
+  }
   return a
  }
  function ranges(text) {

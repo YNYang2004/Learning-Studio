@@ -30,7 +30,15 @@ def sources(statefile, folder):
     return result
 
 
+def companion_note_name(pdf_name):
+    stem = Path(pdf_name).stem.strip()
+    if not stem or stem in ('.', '..') or any(x in stem for x in '/\\:*?"<>|'):
+        raise ValueError(f'无法生成伴生笔记文件名：{pdf_name}')
+    return f'pdf-notes/{stem}.md'
+
+
 def metadata(statefile, folder):
+    bound = bindings(statefile, folder)
     allowed = sources(statefile, folder)
     lectures = {}
     if allowed:
@@ -42,7 +50,81 @@ def metadata(statefile, folder):
                 if match and match[2] in allowed:
                     key, name = match.groups()
                     lectures[key] = name if lectures.get(key, name) == name else None
-    return dict(pdfSources=list(allowed), pdfLectures=lectures)
+    meta = {
+        name: dict(pages=int(bound.get(name, {}).get('pages', 0)), note=companion_note_name(name))
+        for name in allowed
+    }
+    return dict(pdfSources=list(allowed), pdfLectures=lectures, pdfMeta=meta)
+
+
+def ensure_note(statefile, folder, pdf_name, create=False):
+    folder = folder.resolve()
+    allowed = sources(statefile, folder)
+    if pdf_name not in allowed:
+        raise ValueError(f'PDF 未登记到当前课程：{pdf_name}')
+    rel = companion_note_name(pdf_name)
+    note_dir = folder / 'pdf-notes'
+    target = folder / rel
+    if note_dir.exists() and note_dir.resolve() != note_dir:
+        raise ValueError('pdf-notes 目录不能是符号链接')
+    resolved = target.resolve(strict=False)
+    if not resolved.is_relative_to(folder):
+        raise ValueError('伴生笔记路径越界')
+    if target.is_file():
+        if target.resolve() != target:
+            raise ValueError('伴生笔记不能是符号链接')
+        return rel, True
+    if not create:
+        return rel, False
+    note_dir.mkdir(exist_ok=True)
+    if note_dir.resolve() != note_dir:
+        raise ValueError('pdf-notes 目录不能是符号链接')
+    pages = int(bindings(statefile, folder).get(pdf_name, {}).get('pages', 0))
+    stem = Path(pdf_name).stem
+    content = (
+        f'# {stem} · PDF 精读笔记\n\n'
+        f'- 原文来源：[[{pdf_name}#page=1|{pdf_name}]]\n'
+        f'- 总页数：{pages} 页\n\n'
+        f'> 本文件为内置 PDF 阅读器的独立伴生笔记文件，所有在 PDF 中划词与框选截图产生的提问、回答与笔记均保存在文末记录区。\n'
+    )
+    tmp = target.with_suffix('.' + uuid4().hex + '.tmp')
+    try:
+        tmp.write_text(content, encoding='utf8')
+        tmp.replace(target)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return rel, True
+
+
+def save_uploaded_pdf(statefile, folder, filename, raw_bytes):
+    if not raw_bytes or len(raw_bytes) > 100 * 1024 ** 2:
+        raise ValueError('PDF 文件为空或超过 100 MiB 上限')
+    clean = Path(filename or '').name.strip()
+    if (
+        not clean
+        or clean.lower().endswith('.pdf') is False
+        or any(x in clean for x in '[]#|<>:"/\\?*\x00')
+    ):
+        raise ValueError(f'PDF 文件名包含不支持字符或后缀无效：{filename}')
+    folder = folder.resolve()
+    pdf_dir = folder / 'pdfs'
+    pdf_dir.mkdir(exist_ok=True)
+    if pdf_dir.resolve() != pdf_dir:
+        raise ValueError('pdfs 目录不能是符号链接')
+    target = pdf_dir / clean
+    if target.exists():
+        if target.resolve() != target or not target.is_file():
+            raise ValueError('目标 PDF 路径不可用')
+        if hashlib.sha256(target.read_bytes()).hexdigest() != hashlib.sha256(raw_bytes).hexdigest():
+            raise ValueError(f'课程 pdfs 目录已存在不同内容的同名文件：{clean}')
+    else:
+        tmp = target.with_suffix('.' + uuid4().hex + '.tmp')
+        try:
+            tmp.write_bytes(raw_bytes)
+            tmp.replace(target)
+        finally:
+            tmp.unlink(missing_ok=True)
+    return register(statefile, folder, [target])
 
 
 def register(statefile, folder, paths, index=False, pages=False):

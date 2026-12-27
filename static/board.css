@@ -1,0 +1,60 @@
+@media screen {
+ body:is(.tbFull,.tbSplit) main>:is(nav,aside,.divider){display:none!important}
+ body.tbFull #thoughtBoard{position:fixed;inset:var(--bar,66px) 0 0;width:100%;z-index:9}
+ body.tbSplit #thoughtBoard{position:sticky;top:var(--bar,66px);width:var(--tbWidth,49%);flex:none}
+ body.tbSplit #stage{min-width:0}
+ #thoughtBoard:not([hidden]){display:flex;flex-direction:column;height:calc(100dvh - var(--bar,66px));background:var(--tbPaper);border-left:1px solid #c6dcd8}
+}
+@media print{#thoughtBoard{display:none!important}}
+.thoughtBoard,.tbDialog{--tbPaper:#fff;--tbBg:#f2f7f6;--tbText:#234347;color:var(--tbText);font:14px/1.55 "Microsoft YaHei",sans-serif}
+.night :is(.thoughtBoard,.tbDialog){--tbPaper:#20333a;--tbBg:#15272d;--tbText:#dce8eb}
+.tbTools,.tbRow,.tbFoot,.tbHead,.tbOption{display:flex;align-items:center;gap:5px}
+.tbTools,.tbRow{flex-wrap:wrap;padding:8px}
+.tbTools button,.tbCard :is(button,select){font-size:13px;padding:3px 7px}
+.tbTools button:last-child,.tbRow strong{margin-right:auto}
+.tbStage{position:relative;overflow:hidden;flex:1;background:radial-gradient(#86aca875 1px,transparent 1.2px) var(--tbBg);cursor:grab;touch-action:none;isolation:isolate}
+.tbWorld,.tbWires,.tbInk{position:absolute;left:0;top:0;transform-origin:0 0;width:1px;height:1px;overflow:visible}
+.tbWires,.tbInk{pointer-events:none}
+.tbInk{z-index:999999}
+.tbStage.drawing{cursor:crosshair}
+.tbStage.drawing *{pointer-events:none}
+.tbCard{position:absolute;display:flex;flex-direction:column;background:var(--tbPaper);border:1px solid #afc9c5;border-top:3px solid var(--tone);border-radius:12px;box-shadow:0 4px 16px #153e4512;overflow:hidden;cursor:auto}
+.tbCard.chosen{outline:3px solid #139988;outline-offset:2px}
+.tbHead{padding:5px 8px;background:color-mix(in srgb,var(--tone) 9%,var(--tbPaper));cursor:grab;user-select:none}
+.tbHead span{flex:1;font-weight:600;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.tbHead input,.tbOption input{accent-color:#00796b}
+.tbBody{flex:1;padding:10px 14px;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;cursor:text}
+.tbQuote{border-left:3px solid #a5c8c1;padding-left:8px;opacity:.8;margin-bottom:6px}
+.tbText:not(.formatted),.tbDialog pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.tbText p{margin:0 0 6px}
+.tbFoot{padding:5px 10px;border-top:1px solid #819c9929}
+.tbResize{position:absolute;bottom:0;right:0;width:16px;height:16px;background:linear-gradient(135deg,transparent 50%,#88aaa6 51%);cursor:nwse-resize}
+.tbCard.folded>:not(.tbHead){display:none}
+.tbStatus{padding:2px 12px;cursor:pointer}
+.tbEmpty{margin:14% auto;max-width:320px;padding:20px;pointer-events:none}
+.tbDialog{width:min(690px,94vw);max-height:88dvh;border:1px solid #b4d2cc;border-radius:15px;background:var(--tbPaper);padding:18px}
+.tbDialog::backdrop{background:#142f3659}
+.tbDialog :is(input:not([type=checkbox]),textarea){padding:9px;border:1px solid #b5ceca;border-radius:7px;font:inherit;background:var(--tbPaper);color:inherit}
+.tbDialog textarea{margin:10px 0}
+.tbDialog pre,.tbSources{max-height:30vh;overflow:auto;background:var(--tbBg);border-radius:9px;font:inherit}
+.tbSources button{display:block;margin:5px}
+.tbDialog pre:not(:empty),.tbOption{padding:6px 10px}
+.tbOption img{height:64px;max-width:120px}
+@media(max-width:760px){body.tbSplit #thoughtBoard{position:fixed;top:48dvh;left:0;width:100%;height:52dvh;z-index:6}.tbTools{max-height:100px;overflow:auto}}
+.pdf-pages.crop-mode .pdf-page-wrap{touch-action:none}
+.tbDialog .tbError{color:#ac5230}
+.tbTools .tbMore{margin-left:auto}
+.tbFoot .tbPort{cursor:crosshair;border-radius:50%;width:20px;height:20px;line-height:1;padding:0;border:2px solid #207b72}
+.tbStatus.failed{color:#c06318}
+.tbBody img{max-height:125px;cursor:zoom-in}
+.tbDialog img{object-fit:contain}
+.tbCard .tip,.tbTools .tip{display:none}
+.tbSplit .tbGrip{position:absolute;left:-5px;top:0;height:100%;width:8px;cursor:col-resize;z-index:3;touch-action:none}
+.tbSplit .tbGrip:hover{background:#0b897d55}
+.tbBottom{display:flex;align-items:center;justify-content:space-between;padding:4px 10px;border-top:1px solid #9fb9b744}
+.tbBottom small:last-child{opacity:.8}
+.tbWarn{display:block;background:#fff3d9;color:#855920;padding:4px 8px}
+.tbFoot button{white-space:nowrap}
+.tbFoot{overflow-x:auto}
+@media(max-width:900px){.tbBottom small:last-child{display:none}}
+.pdf-pages.crop-mode .pdf-mark-rect{pointer-events:none}

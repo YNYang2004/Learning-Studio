@@ -14,7 +14,7 @@ const backBtn=button('返回上处',async()=>{
 backBtn.disabled=true
 backBtn.title='返回跳转前的阅读位置（Alt + ←）'
 function locationSnapshot(){
- const y=scrollY,top=side.scrollTop,left=nav.scrollTop
+ const y=scrollY,top=side.scrollTop,left=navScroller().scrollTop
  const line=headerBar.offsetHeight
  const index=sections().findIndex(s=>s.getBoundingClientRect().bottom>line)
  const block=sections()[index],key=block?.dataset.block
@@ -25,7 +25,7 @@ function locationSnapshot(){
   const node=sections()[index]
   const target=node&&node.dataset.block===key?node:sections().find(s=>s.dataset.block===key)
   scrollTo(0,target?scrollY+target.getBoundingClientRect().top-headerBar.offsetHeight-offset:y)
-  side.scrollTop=top;nav.scrollTop=left
+  side.scrollTop=top;navScroller().scrollTop=left
  }}
 }
 function rememberJump(){
@@ -61,6 +61,7 @@ function persist(key,value){
 function setting(key){
  try{return localStorage.getItem('ls.reader.'+key)}catch{return null}
 }
+preferences.append(document.createElement('hr'))
 const themeBtn=button('深色模式',()=>setAppearance(document.body.classList.contains('night')?'light':'dark'),preferences)
 function theme(active){
  document.body.classList.toggle('night',active)
@@ -143,6 +144,7 @@ function togglePane(node){
  })
 }
 function showSide(){
+ window.thoughtBoard?.close()
  if(document.body.classList.contains('focused'))toggleFocus()
  if(narrow.matches)nav.hidden=true
  side.hidden=false

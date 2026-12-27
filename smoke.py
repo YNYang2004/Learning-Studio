@@ -93,12 +93,22 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
   page.mouse.move(x+delta,rect['y']+80,steps=4);page.mouse.up()
   assert handle.get_attribute('aria-valuenow')==str([270,378][i])
   handle.dblclick()
- page.locator('nav summary').click()
- page.locator('nav details select').nth(0).select_option('20px')
- page.locator('nav details select').nth(1).select_option('2')
- page.locator('nav details select').nth(2).select_option('960px')
+ assert page.locator('nav #readingPrefs').count()==0 and '阅读设置' not in page.locator('nav').inner_text()
+ nav_scroll_style=page.add_style_tag(content='nav .navBody::after{content:"";display:block;height:1400px}')
+ assert page.evaluate("""()=>{
+  const body=document.querySelector('nav .navBody'), head=document.querySelector('nav .navHeading')
+  const topBefore=head.getBoundingClientRect().top
+  body.scrollTop=450
+  const topAfter=head.getBoundingClientRect().top
+  return body.scrollTop>=300 && nav.scrollTop===0 && Math.abs(topAfter-topBefore)<1 && Math.abs(topAfter-nav.getBoundingClientRect().top)<1
+ }""")
+ nav_scroll_style.evaluate('s=>s.remove()')
+ page.locator('#readingSettingsButton').click()
+ page.locator('#readingPrefs select').nth(0).select_option('20px')
+ page.locator('#readingPrefs select').nth(1).select_option('2')
+ page.locator('#readingPrefs select').nth(2).select_option('960px')
  assert page.evaluate("getComputedStyle(book).lineHeight==='40px' && getComputedStyle(book).maxWidth==='960px'")
- for choice in page.locator('nav details select').all():choice.select_option('')
+ for choice in page.locator('#readingPrefs select').all():choice.select_option('')
  page.get_by_text('深色模式',exact=True).click()
  page.locator('.menuTab').nth(2).click()
  page.get_by_text('专注',exact=True).click()
@@ -107,7 +117,7 @@ with tempfile.TemporaryDirectory() as tmp,sync_playwright() as pw:
  assert page.locator('aside').is_visible()
  page.reload();page.wait_for_function('doc && !restoring')
  assert page.locator('body.night').count()==1
- page.locator('nav summary').click()
+ page.locator('#readingSettingsButton').click()
  page.get_by_text('浅色模式',exact=True).click()
  page.set_viewport_size({'width':390,'height':780})
  page.wait_for_function("nav.hidden && side.hidden")
